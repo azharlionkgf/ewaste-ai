@@ -9,4 +9,6 @@ scikit-learn
 joblib
 scipy
 tabulate
+openpyxl
+opencv-python-headless
 google-generativeai

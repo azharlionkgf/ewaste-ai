@@ -1,0 +1,339 @@
+{
+  "records": {
+    "EW-MOB-261116183213-B0DE": {
+      "tracking_id": "EW-MOB-261116183213-B0DE",
+      "type": "device",
+      "category": "Mobile Phone",
+      "brand": "Samsung",
+      "model": "Galaxy S21",
+      "condition": "Working",
+      "quantity": 1,
+      "weight_kg": 0.18,
+      "collection_source": "Drop at Center",
+      "collection_facility": "Mumbai Center",
+      "registered_by": "Test Operator",
+      "notes": "Test registration",
+      "current_stage": "registered",
+      "created_at": "2026-11-16T18:32:13.521517",
+      "updated_at": "2026-11-16T18:32:13.521537",
+      "history": [
+        {
+          "stage": "collected",
+          "timestamp": "2026-11-16T18:32:13.521540",
+          "user": "Test Operator",
+          "facility": "Mumbai Center",
+          "notes": "Collected via Drop at Center"
+        },
+        {
+          "stage": "registered",
+          "timestamp": "2026-11-16T18:32:13.521545",
+          "user": "Test Operator",
+          "facility": "Mumbai Center",
+          "notes": "Registered in tracking system"
+        }
+      ],
+      "recovered_components": [],
+      "recovered_materials": []
+    },
+    "BT-LAP-261116183213-7A77": {
+      "tracking_id": "BT-LAP-261116183213-7A77",
+      "type": "batch",
+      "category": "Laptop",
+      "brand": "Dell",
+      "model": "Latitude 5520",
+      "condition": "Minor Fault",
+      "quantity": 25,
+      "weight_kg": 2.1,
+      "collection_source": "Corporate Disposal",
+      "collection_facility": "Delhi Center",
+      "registered_by": "Batch Admin",
+      "notes": "",
+      "current_stage": "registered",
+      "created_at": "2026-11-16T18:32:13.527563",
+      "updated_at": "2026-11-16T18:32:13.527570",
+      "history": [
+        {
+          "stage": "collected",
+          "timestamp": "2026-11-16T18:32:13.527573",
+          "user": "Batch Admin",
+          "facility": "Delhi Center",
+          "notes": "Collected via Corporate Disposal"
+        },
+        {
+          "stage": "registered",
+          "timestamp": "2026-11-16T18:32:13.527577",
+          "user": "Batch Admin",
+          "facility": "Delhi Center",
+          "notes": "Registered in tracking system"
+        }
+      ],
+      "recovered_components": [],
+      "recovered_materials": []
+    },
+    "EW-TEL-261116183213-D558": {
+      "tracking_id": "EW-TEL-261116183213-D558",
+      "type": "device",
+      "category": "Television",
+      "brand": "LG",
+      "model": "OLED C1",
+      "condition": "Major Fault",
+      "quantity": 3,
+      "weight_kg": 15.0,
+      "collection_source": "Municipal Collection",
+      "collection_facility": "Pune Center",
+      "registered_by": "Op1",
+      "notes": "",
+      "current_stage": "awaiting_inspection",
+      "created_at": "2026-11-16T18:32:13.531365",
+      "updated_at": "2026-11-16T18:32:13.535227",
+      "history": [
+        {
+          "stage": "collected",
+          "timestamp": "2026-11-16T18:32:13.531374",
+          "user": "Op1",
+          "facility": "Pune Center",
+          "notes": "Collected via Municipal Collection"
+        },
+        {
+          "stage": "registered",
+          "timestamp": "2026-11-16T18:32:13.531377",
+          "user": "Op1",
+          "facility": "Pune Center",
+          "notes": "Registered in tracking system"
+        },
+        {
+          "stage": "awaiting_inspection",
+          "timestamp": "2026-11-16T18:32:13.535238",
+          "user": "Inspector1",
+          "facility": "Pune Center",
+          "notes": "Moved to inspection queue"
+        }
+      ],
+      "recovered_components": [],
+      "recovered_materials": []
+    },
+    "EW-TAB-261116183213-F7FC": {
+      "tracking_id": "EW-TAB-261116183213-F7FC",
+      "type": "device",
+      "category": "Tablet",
+      "brand": "Apple",
+      "model": "iPad Pro",
+      "condition": "Working",
+      "quantity": 1,
+      "weight_kg": 0.7,
+      "collection_source": "Doorstep Pickup",
+      "collection_facility": "Delhi Center",
+      "registered_by": "Op2",
+      "notes": "",
+      "current_stage": "registered",
+      "created_at": "2026-11-16T18:32:13.540203",
+      "updated_at": "2026-11-16T18:32:13.540213",
+      "history": [
+        {
+          "stage": "collected",
+          "timestamp": "2026-11-16T18:32:13.540216",
+          "user": "Op2",
+          "facility": "Delhi Center",
+          "notes": "Collected via Doorstep Pickup"
+        },
+        {
+          "stage": "registered",
+          "timestamp": "2026-11-16T18:32:13.540221",
+          "user": "Op2",
+          "facility": "Delhi Center",
+          "notes": "Registered in tracking system"
+        }
+      ],
+      "recovered_components": [],
+      "recovered_materials": []
+    },
+    "EW-BAT-261116183213-8BEC": {
+      "tracking_id": "EW-BAT-261116183213-8BEC",
+      "type": "device",
+      "category": "Battery Pack",
+      "brand": "LG",
+      "model": "INR21700",
+      "condition": "Major Fault",
+      "quantity": 50,
+      "weight_kg": 0.4,
+      "collection_source": "Company Collection Drive",
+      "collection_facility": "Chennai Center",
+      "registered_by": "Op3",
+      "notes": "",
+      "current_stage": "completed",
+      "created_at": "2026-11-16T18:32:13.545436",
+      "updated_at": "2026-11-16T18:32:13.579435",
+      "history": [
+        {
+          "stage": "collected",
+          "timestamp": "2026-11-16T18:32:13.545445",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Collected via Company Collection Drive"
+        },
+        {
+          "stage": "registered",
+          "timestamp": "2026-11-16T18:32:13.545449",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Registered in tracking system"
+        },
+        {
+          "stage": "awaiting_inspection",
+          "timestamp": "2026-11-16T18:32:13.549142",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to awaiting_inspection"
+        },
+        {
+          "stage": "inspected",
+          "timestamp": "2026-11-16T18:32:13.552864",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to inspected"
+        },
+        {
+          "stage": "sorted",
+          "timestamp": "2026-11-16T18:32:13.560409",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to sorted"
+        },
+        {
+          "stage": "awaiting_processing",
+          "timestamp": "2026-11-16T18:32:13.564661",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to awaiting_processing"
+        },
+        {
+          "stage": "under_processing",
+          "timestamp": "2026-11-16T18:32:13.568356",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to under_processing"
+        },
+        {
+          "stage": "materials_recovered",
+          "timestamp": "2026-11-16T18:32:13.573117",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to materials_recovered"
+        },
+        {
+          "stage": "recycled",
+          "timestamp": "2026-11-16T18:32:13.576375",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to recycled"
+        },
+        {
+          "stage": "completed",
+          "timestamp": "2026-11-16T18:32:13.579444",
+          "user": "Op3",
+          "facility": "Chennai Center",
+          "notes": "Progressed to completed"
+        }
+      ],
+      "recovered_components": [],
+      "recovered_materials": []
+    },
+    "EW-DES-261116183213-B959": {
+      "tracking_id": "EW-DES-261116183213-B959",
+      "type": "device",
+      "category": "Desktop Computer",
+      "brand": "HP",
+      "model": "ProDesk 600",
+      "condition": "Dead/BER",
+      "quantity": 5,
+      "weight_kg": 8.0,
+      "collection_source": "Retailer Takeback",
+      "collection_facility": "Bangalore Center",
+      "registered_by": "Op4",
+      "notes": "",
+      "current_stage": "materials_recovered",
+      "created_at": "2026-11-16T18:32:13.583145",
+      "updated_at": "2026-11-16T18:32:13.608611",
+      "history": [
+        {
+          "stage": "collected",
+          "timestamp": "2026-11-16T18:32:13.583154",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": "Collected via Retailer Takeback"
+        },
+        {
+          "stage": "registered",
+          "timestamp": "2026-11-16T18:32:13.583157",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": "Registered in tracking system"
+        },
+        {
+          "stage": "awaiting_inspection",
+          "timestamp": "2026-11-16T18:32:13.586674",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": ""
+        },
+        {
+          "stage": "inspected",
+          "timestamp": "2026-11-16T18:32:13.590817",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": ""
+        },
+        {
+          "stage": "sorted",
+          "timestamp": "2026-11-16T18:32:13.594176",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": ""
+        },
+        {
+          "stage": "awaiting_processing",
+          "timestamp": "2026-11-16T18:32:13.597541",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": ""
+        },
+        {
+          "stage": "under_processing",
+          "timestamp": "2026-11-16T18:32:13.600914",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": ""
+        },
+        {
+          "stage": "components_recovered",
+          "timestamp": "2026-11-16T18:32:13.604878",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": "Harvested usable parts"
+        },
+        {
+          "stage": "materials_recovered",
+          "timestamp": "2026-11-16T18:32:13.608620",
+          "user": "Op4",
+          "facility": "Bangalore Center",
+          "notes": "Metals extracted"
+        }
+      ],
+      "recovered_components": [
+        "RAM 8GB",
+        "HDD 500GB",
+        "PSU"
+      ],
+      "recovered_materials": [
+        "Copper 120g",
+        "Gold 0.15g",
+        "Steel 2.5kg"
+      ]
+    }
+  },
+  "meta": {
+    "created": "2026-11-16T18:32:13.517818",
+    "updated": "2026-11-16T18:32:13.608628",
+    "total_records": 6
+  }
+}

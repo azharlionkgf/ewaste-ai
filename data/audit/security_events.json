@@ -1,0 +1,23 @@
+[
+  {
+    "timestamp": "2026-11-16T23:21:58.772956",
+    "event_type": "BLOCKED_FILE_UPLOAD",
+    "details": "Dangerous extension: .exe",
+    "source": "malware.exe",
+    "severity": "HIGH"
+  },
+  {
+    "timestamp": "2026-11-16T23:21:58.834376",
+    "event_type": "PATH_TRAVERSAL_ATTEMPT",
+    "details": "Path: ../../etc/passwd",
+    "source": "",
+    "severity": "HIGH"
+  },
+  {
+    "timestamp": "2026-11-16T23:22:07.400874",
+    "event_type": "TEST_SECURITY_EVENT",
+    "details": "Test security event",
+    "source": "test_script",
+    "severity": "MEDIUM"
+  }
+]

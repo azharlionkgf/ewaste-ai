@@ -1,0 +1,26 @@
+[
+  {
+    "timestamp": "2026-11-16T23:21:58.830307",
+    "action": "FILE_VALIDATED",
+    "details": "photo.jpg (0.0MB, .jpg)",
+    "user": "system"
+  },
+  {
+    "timestamp": "2026-11-16T23:22:07.347193",
+    "action": "BACKUP_CREATED",
+    "details": "backup_20261116_232207: 2 files, 2.7MB",
+    "user": "system"
+  },
+  {
+    "timestamp": "2026-11-16T23:22:07.396286",
+    "action": "BACKUP_RESTORED",
+    "details": "backup_20261116_232207: 2 files restored",
+    "user": "system"
+  },
+  {
+    "timestamp": "2026-11-16T23:22:07.398503",
+    "action": "TEST_ACTION",
+    "details": "Test audit entry from test script",
+    "user": "system"
+  }
+]

@@ -1,0 +1,77 @@
+{
+  "feedback": [
+    {
+      "id": "FB-88BBA85B80",
+      "module": "Device Identification",
+      "original_prediction": "Smartphone",
+      "original_confidence": 0.85,
+      "verdict": "Incorrect",
+      "correction": "Tablet",
+      "evidence": "Larger screen size observed",
+      "reviewer_name": "Test User",
+      "reviewer_role": "User",
+      "status": "pending",
+      "submitted_at": "2026-11-16T17:48:52.116597",
+      "reviewed_at": null,
+      "reviewed_by": null,
+      "training_eligible": false,
+      "training_approved": false
+    },
+    {
+      "id": "FB-B2B84249A4",
+      "module": "Component Detection",
+      "original_prediction": "Battery",
+      "original_confidence": 0.72,
+      "verdict": "Correct",
+      "correction": null,
+      "evidence": "Confirmed by visual inspection",
+      "reviewer_name": "Dr. Expert",
+      "reviewer_role": "Expert",
+      "status": "verified",
+      "submitted_at": "2026-11-16T17:48:52.124551",
+      "reviewed_at": "2026-11-16T17:48:52.124551",
+      "reviewed_by": "Dr. Expert",
+      "training_eligible": true,
+      "training_approved": true
+    },
+    {
+      "id": "FB-0446172DBC",
+      "module": "Material Analysis",
+      "original_prediction": "Copper",
+      "original_confidence": 0.6,
+      "verdict": "Partially Correct",
+      "correction": "Copper alloy",
+      "evidence": "Mixed metal detected",
+      "reviewer_name": "User2",
+      "reviewer_role": "User",
+      "status": "verified",
+      "submitted_at": "2026-11-16T17:48:52.138080",
+      "reviewed_at": "2026-11-16T17:48:52.150820",
+      "reviewed_by": "Expert Reviewer",
+      "training_eligible": true,
+      "training_approved": false
+    },
+    {
+      "id": "FB-A74406F315",
+      "module": "Device Identification",
+      "original_prediction": "Laptop",
+      "original_confidence": 0.9,
+      "verdict": "Incorrect",
+      "correction": "Desktop PC",
+      "evidence": "Wrong category",
+      "reviewer_name": "User3",
+      "reviewer_role": "User",
+      "status": "rejected",
+      "submitted_at": "2026-11-16T17:48:52.163846",
+      "reviewed_at": "2026-11-16T17:48:52.174404",
+      "reviewed_by": "Expert2",
+      "training_eligible": false,
+      "training_approved": false
+    }
+  ],
+  "meta": {
+    "created": "2026-11-16T17:48:52.116545",
+    "updated": "2026-11-16T17:48:52.187614",
+    "total_entries": 4
+  }
+}
