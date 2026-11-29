@@ -25,17 +25,15 @@ try:
     MODULES_LOADED = True
 except: pass
 
-# ═══ Knowledge Engine & 3D Viewer ═══
+# ═══ Knowledge Engine ═══
 try:
     from app.knowledge_engine import DEVICE_KNOWLEDGE, get_device_info, init_knowledge_db, save_device_knowledge, get_device_knowledge, search_knowledge, get_knowledge_stats
-    from app.three_d_viewer import generate_3d_viewer
     from src.device_specs_engine import get_deep_device_specs, FLAGSHIP_CATALOG
     from src.ai_reasoning_engine import generate_expert_ai_response
     KNOWLEDGE_LOADED = True
 except:
     try:
         from knowledge_engine import DEVICE_KNOWLEDGE, get_device_info, init_knowledge_db, save_device_knowledge, get_device_knowledge, search_knowledge, get_knowledge_stats
-        from three_d_viewer import generate_3d_viewer
         from device_specs_engine import get_deep_device_specs, FLAGSHIP_CATALOG
         from ai_reasoning_engine import generate_expert_ai_response
         KNOWLEDGE_LOADED = True
@@ -909,7 +907,7 @@ def chatbot_respond(query):
 # ═══════════════════════════════════════════
 # SESSION STATE
 # ═══════════════════════════════════════════
-for k, v in {'logged_in':False, 'role':None, 'chat_messages':[], 'chatbot_device':None, 'app_jurisdiction':'India', 'app_lang':'en', 'app_curr':'USD', 'lab3d_instant_cat':'Mobile Phones', 'lab3d_deep_specs':{}, 'lab3d_instant_src':'Default'}.items():
+for k, v in {'logged_in':False, 'role':None, 'chat_messages':[], 'chatbot_device':None, 'app_jurisdiction':'India', 'app_lang':'en', 'app_curr':'USD'}.items():
     if k not in st.session_state: st.session_state[k] = v
 if 'user_profile' not in st.session_state:
     st.session_state.user_profile = {}
@@ -1047,7 +1045,6 @@ with st.sidebar:
                 "📤 Upload & Auto-Train Dataset": "auto_dataset_pipeline",
                 "📸 AI Scan & Classify": "image",
                 "📥 Device Intake": "device_intake",
-                "🔬 3D Disassembly Lab": "lab3d",
                 "🔬 PCB / Board Scanner": "upload_data",
                 "📋 Smart Analyzer": "analyzer",
                 "♻️ Recovery Advisor": "recovery",
@@ -1067,7 +1064,6 @@ with st.sidebar:
                 "📤 Upload & Auto-Train Dataset": "auto_dataset_pipeline",
                 "📸 AI Scan & Classify": "image",
                 "📥 Device Intake": "device_intake",
-                "🔬 3D Disassembly Lab": "lab3d",
                 "🔬 PCB / Board Scanner": "upload_data",
                 "📋 Smart Analyzer": "analyzer",
                 "♻️ Recovery Advisor": "recovery",
@@ -1649,14 +1645,6 @@ if page_id == "home":
     with m4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🎯</div><div class="metric-value green-value">100%</div><div class="metric-label">Accuracy</div></div>', unsafe_allow_html=True)
 
 
-    # ── Quick Launch to 3D Lab (no animation here — animation only in 3D Lab page) ──
-    st.markdown("""\u003cdiv style=\"background:linear-gradient(135deg,rgba(0,240,255,0.07),rgba(10,20,35,0.9));border:1px solid rgba(0,240,255,0.25);border-radius:14px;padding:18px 24px;margin:14px 0;text-align:center;\"\u003e
-        \u003cdiv style=\"color:#00F0FF;font-size:1.1rem;font-weight:700;letter-spacing:1px;\"\u003e🔬 3D E-Waste Hardware Lab\u003c/div\u003e
-        \u003cp style=\"color:#94A3B8;font-size:0.88rem;margin:6px 0 0 0;\"\u003eInteractive 3D teardown, cascade disassembly, all device types — Open 3D Lab to explore!\u003c/p\u003e
-    \u003c/div\u003e""", unsafe_allow_html=True)
-    if st.button("🔬 Open 3D Anatomy Lab", use_container_width=True, key="dash_quick_3d"):
-        st.session_state.current_page = "🔬 3D Disassembly Lab"; st.rerun()
-
     st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
 
     # ── QUICK START FOR ANY USER ──
@@ -1674,12 +1662,12 @@ if page_id == "home":
 
     with qc2:
         st.markdown('''<div class="glass-card" style="text-align:center;padding:20px;height:100%;">
-            <div style="font-size:2.5rem;">🔬</div>
-            <h4 style="color:#DC143C;">Interactive 3D Lab</h4>
-            <p style="color:#888;font-size:0.85rem;">Inspect 3D exploded views of electronics, components, gold/copper content and safety.</p>
+            <div style="font-size:2.5rem;">📤</div>
+            <h4 style="color:#DC143C;">Upload & Auto-Train</h4>
+            <p style="color:#888;font-size:0.85rem;">Upload any CSV, Excel, JSON or Image ZIP for automatic cleaning, preprocessing & ML training.</p>
         </div>''', unsafe_allow_html=True)
-        if st.button("🔬 Open 3D Lab", use_container_width=True, key="dash_btn_3d"):
-            st.session_state.current_page = "🔬 3D Disassembly Lab"
+        if st.button("📤 Open Auto-Train Pipeline", use_container_width=True, key="dash_btn_auto_ds"):
+            st.session_state.current_page = "📤 Upload & Auto-Train Dataset"
             st.rerun()
 
     with qc3:
@@ -1793,16 +1781,6 @@ elif page_id == "image":
                     ]
                     for m in msgs:
                         st.markdown(f'<div class="chat-bot"><div class="chat-icon">🤖</div><div class="glass-card chat-msg" style="border-left:3px solid #DC143C;">{m}</div></div>', unsafe_allow_html=True)
-
-                    # ── Quick 3D Lab Link after classification ──
-                    st.markdown(f"""<div style=\"background:linear-gradient(135deg,rgba(0,240,255,0.08),rgba(10,20,35,0.9));border:1px solid rgba(0,240,255,0.3);border-radius:12px;padding:16px 20px;margin:14px 0;text-align:center;\">
-                        <div style=\"color:#00F0FF;font-weight:700;font-size:1rem;\">🔬 View Full 3D Teardown in Lab</div>
-                        <p style=\"color:#94A3B8;font-size:0.85rem;margin:6px 0 0 0;\">Go to 3D E-Waste Lab to see the complete anatomy, cascade disassembly slider and recovery manual for <b>{final_cat}</b>.</p>
-                    </div>""", unsafe_allow_html=True)
-                    if st.button("🔬 Open 3D Lab for This Device", use_container_width=True, key="img_goto_3dlab"):
-                        st.session_state["lab3d_preload_cat"] = final_cat
-                        st.session_state.current_page = "🔬 3D E-Waste Lab"; st.rerun()
-
 
                     # ── NEAREST CERTIFIED RECOVERY CENTERS & DOORSTEP PICKUP ──
                     u_prof = st.session_state.get('user_profile', {})
@@ -1992,7 +1970,7 @@ elif page_id == "chatbot":
 ### ⚠️ Critical Safety Directives:
 {safety_text}
 
-💡 **Interactive 3D Teardown Available:** You can view the live procedural 3D exploded anatomy and step-by-step physical manual for this device in the **🔬 3D E-Waste Lab** tab!"""
+💡 **Recovery Breakdown Available:** Check **♻️ Recovery Advisor** & **⚠️ Safety & Hazards** for detailed component values and handling protocols!"""
 
             st.session_state.chat_messages.append({"role": "assistant", "content": bot_reply})
             st.rerun()
@@ -2110,7 +2088,7 @@ elif page_id == "chatbot":
         # 9. DISASSEMBLY / TEARDOWN / OPEN — INSTANT
         elif any(w in q for w in ['open','disassemble','teardown','kholo','nikalo','todna','dismantl','unscrew','remove','hatao','step by step','manual']):
             _dev = current_dev or "device"
-            bot_reply = f"### 🔧 {_dev} — Disassembly Steps\n\n**🔬 3D Lab mein jaao** → apna device upload karo → **interactive 3D teardown** animation dekho!\n\nGeneral steps:\n1. 🔌 Power off completely\n2. 🔋 Battery disconnect karo\n3. 🔩 Back screws remove karo (Phillips #00)\n4. 🧲 Pry tool se cover uthao\n5. 📷 Cable connectors disconnect karo\n6. ♻️ Components separate karo\n\n**📱 3D Lab** pe jaao for step-by-step interactive animation!"
+            bot_reply = f"### 🔧 {_dev} — Disassembly Steps\n\nGeneral safe dismantling steps:\n1. 🔌 Power off completely\n2. 🔋 Battery disconnect karo\n3. 🔩 Back screws remove karo (Phillips #00)\n4. 🧲 Pry tool se cover uthao\n5. 📷 Cable connectors disconnect karo\n6. ♻️ Components separate karo\n\n**♻️ Recovery Advisor** & **⚠️ Safety & Hazards** pe detailed value aur safety instructions check karo!"
 
         # 10. RECYCLE / DISPOSE / RECOVER — INSTANT
         elif any(w in q for w in ['recycle','recover','dispose','disposal','kachra','ewaste','e-waste','waste','reuse']):
@@ -2586,17 +2564,6 @@ elif page_id == "upload_data":
                 <p>• <strong>PPE:</strong> Anti-static gloves, safety goggles</p>
             </div>''', unsafe_allow_html=True)
 
-        # Show 3D viewer for this PCB
-        st.markdown('<div class="section-header">🔬 3D HOLOGRAM VIEW</div>', unsafe_allow_html=True)
-        try:
-            import streamlit.components.v1 as _stc2
-            _pcb_data = {"category": _pcb_cat, "brand": _pcb_brand, "model": _pcb_model}
-            from app.three_d_viewer import generate_3d_viewer as _g3d
-            _pcb_html = _g3d(_pcb_data, height=700)
-            _stc2.html(_pcb_html, height=780, scrolling=False)
-        except Exception:
-            pass
-
         # Similar devices from DB
         if not _match.empty:
             st.markdown('<div class="section-header">📋 SIMILAR DEVICES IN DATABASE</div>', unsafe_allow_html=True)
@@ -2916,391 +2883,6 @@ This industrial audit evaluates the material throughput, precious metal yield po
         st.markdown(report_md)
         st.download_button("📥 DOWNLOAD AUDIT DOSSIER (.MD)", report_md, f"ewaste_esg_audit_{datetime.now().strftime('%Y%m%d')}.md", "text/markdown", use_container_width=True)
 
-elif page_id == "lab3d":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">🔬 3D E-WASTE INTELLIGENCE LAB</h1>', unsafe_allow_html=True)
-    st.markdown('<p style="text-align:center;color:#888;">AI Knowledge Engine • Interactive 3D Explorer • Device Identification • Recovery Analysis</p>', unsafe_allow_html=True)
-    st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
-
-    if not KNOWLEDGE_LOADED:
-        st.warning("⚠️ Knowledge Engine loading... Basic 3D mode active.")
-        # Don't stop — 3D Lab works without knowledge engine
-
-    # Tab layout
-    lab_tab1, lab_tab2, lab_tab3, lab_tab4 = st.tabs(["🔬 3D Explorer", "📸 AI Identify", "📚 Knowledge Base", "📊 Analytics"])
-
-    with lab_tab1:
-        st.markdown('<div class="section-header">⚡ INSTANT 3D DEVICE VIEWER — UPLOAD & VISUALIZE IN SECONDS</div>', unsafe_allow_html=True)
-
-        # ── INSTANT DETECTION HELPER ────────────────────────────────────────
-        def _instant_detect(name_or_text):
-            """Detect device category from filename/text in <1ms — NO API needed."""
-            t = str(name_or_text).lower()
-            if any(w in t for w in ['laptop','notebook','macbook','thinkpad','asus rog','lenovo','hp pavil','dell xps','acer','chromebook']):
-                return "Laptops"
-            if any(w in t for w in ['desktop','tower','imac','pc tower','atx','itx','workstation','gaming pc']):
-                return "Desktop Computers"
-            if any(w in t for w in ['tablet','ipad','galaxy tab','surface pro','kindle','e-reader','huawei matepad']):
-                return "Tablets"
-            if any(w in t for w in ['television','tv','monitor','display','led tv','oled tv','qled','smart tv','lcd monitor']):
-                return "Televisions"
-            if any(w in t for w in ['battery','batterie','18650','li-ion pack','power bank','bms','cell pack']):
-                return "Batteries"
-            if any(w in t for w in ['pcb','circuit board','motherboard','mainboard','arduino','raspberry pi','esp32','microcontroller']):
-                return "PCBs/Circuit Boards"
-            if any(w in t for w in ['printer','inkjet','laser printer','toner','cartridge','epson','canon printer']):
-                return "Printers"
-            if any(w in t for w in ['router','modem','wifi','access point','netgear','tp-link','dlink']):
-                return "Routers/Modems"
-            if any(w in t for w in ['console','playstation','xbox','nintendo','gamepad','controller','ps4','ps5']):
-                return "Gaming Consoles"
-            # Default: Mobile Phone
-            return "Mobile Phones"
-
-        def _cat_to_icon(cat):
-            icons = {
-                "Mobile Phones": "📱", "Laptops": "💻", "Desktop Computers": "🖥️",
-                "Tablets": "📱", "Televisions": "📺", "Batteries": "🔋",
-                "PCBs/Circuit Boards": "🔌", "Printers": "🖨️",
-                "Routers/Modems": "📡", "Gaming Consoles": "🎮",
-            }
-            return icons.get(cat, "📦")
-
-        # ── AUTO-PRELOAD from Classify Page ─────────────────────────────────
-        _preload = st.session_state.pop('lab3d_preload_cat', None)
-        if _preload:
-            st.session_state['lab3d_instant_cat'] = _preload
-            st.success(f'✅ Auto-loaded from Image Classifier: **{_preload}**')
-
-        # ── QUICK CATEGORY BUTTONS (instant — no upload needed) ─────────────
-        st.markdown("#### 🎯 Quick Select — Instant 3D (no upload needed)")
-        _qcats = ["📱 Phone","💻 Laptop","🖥️ Desktop","📱 Tablet","📺 TV","🔋 Battery","🔌 PCB","🖨️ Printer"]
-        _qvals = ["Mobile Phones","Laptops","Desktop Computers","Tablets","Televisions","Batteries","PCBs/Circuit Boards","Printers"]
-        _qcols = st.columns(4)
-        for _qi, (_qlbl, _qval) in enumerate(zip(_qcats, _qvals)):
-            with _qcols[_qi % 4]:
-                if st.button(_qlbl, key=f"qbtn_{_qi}", use_container_width=True):
-                    st.session_state['lab3d_instant_cat'] = _qval
-                    st.session_state['lab3d_instant_src'] = f"Quick Select: {_qlbl}"
-                    st.rerun()
-
-        st.markdown("---")
-
-        # ── IMAGE / FILE UPLOAD ──────────────────────────────────────────────
-        st.markdown("#### 📸 Upload Device — Auto-Identified & 3D in <1 Second")
-        _upfile = st.file_uploader(
-            "Drop any device image, CSV, PDF or ZIP here",
-            type=['jpg','jpeg','png','webp','bmp','csv','pdf','txt','zip'],
-            key="lab3d_fastupload"
-        )
-
-        if _upfile:
-            _fn = _upfile.name
-            # INSTANT category detect from filename (no API)
-            _instant_cat = _instant_detect(_fn)
-            st.session_state['lab3d_instant_cat'] = _instant_cat
-            st.session_state['lab3d_instant_src'] = f"Uploaded: {_fn}"
-
-            _col1, _col2 = st.columns([1, 2])
-            with _col1:
-                if _fn.lower().split('.')[-1] in ['jpg','jpeg','png','webp','bmp']:
-                    st.image(_upfile, caption=_fn, width=220)
-                else:
-                    st.info(f"📄 {_fn}")
-            with _col2:
-                st.success(f"✅ **Detected:** {_cat_to_icon(_instant_cat)} {_instant_cat}")
-                st.caption("🔍 Auto-detected from filename in <1ms — 3D loads instantly below!")
-
-                # API scan runs in background thread — NEVER blocks 3D rendering
-                _api_key = get_active_gemini_key()
-                if _api_key and _fn.lower().split('.')[-1] in ['jpg','jpeg','png','webp','bmp']:
-                    import threading, hashlib as _hs
-                    _img_bytes_snap = _upfile.getvalue()
-                    _cache_k = _hs.md5((_fn + str(len(_img_bytes_snap))).encode()).hexdigest()
-                    _dsc = globals().get('_DEEP_SPECS_CACHE', {})
-                    if _cache_k in _dsc:
-                        _deep = _dsc[_cache_k]
-                        if _deep and _deep.get('category'):
-                            st.session_state['lab3d_instant_cat'] = _deep.get('category', _instant_cat)
-                            st.session_state['lab3d_deep_specs'] = _deep
-                            _b = _deep.get('brand',''); _m = _deep.get('model','')
-                            if _b or _m:
-                                st.info(f"🎯 AI: **{_b} {_m}** ({_deep.get('category','')})")
-                    else:
-                        st.caption("🤖 AI scanning in background… 3D loads instantly!")
-
-        # ── GET CURRENT CATEGORY ─────────────────────────────────────────────
-        _cur_cat = st.session_state.get('lab3d_instant_cat', 'Mobile Phones')
-        _cur_src = st.session_state.get('lab3d_instant_src', 'Default')
-        _deep_specs = st.session_state.get('lab3d_deep_specs', {})
-
-        # Build device_data — INSTANT from knowledge base, API specs as enhancement
-        try:
-            device_data = DEVICE_KNOWLEDGE.get(_cur_cat, {}).copy() if KNOWLEDGE_LOADED else {}
-        except Exception:
-            device_data = {}
-        if not device_data:
-            device_data = {}
-        # Always ensure minimum safe fields
-        device_data.setdefault('category', _cur_cat)
-        device_data.setdefault('repairability_score', 7)
-        device_data.setdefault('scrap_value_usd', 2.5)
-        device_data.setdefault('recovery_value_usd', 2.5)
-        device_data.setdefault('components', [])
-        device_data.setdefault('precious_metals', {})
-        device_data.setdefault('recycling_steps', [])
-        device_data.setdefault('safety_warnings', [])
-        device_data.setdefault('brands', [])
-        device_data.setdefault('environmental_impact', {})
-        selected_device = _cur_cat
-        # Overlay deep specs if available and matching
-        if _deep_specs and _deep_specs.get('category') == _cur_cat:
-            device_data.update({k: v for k, v in _deep_specs.items() if v})
-
-        # ── DEVICE HEADER BANNER ─────────────────────────────────────────────
-        _is_deep = "brand" in device_data and device_data.get("brand","")
-        _disp_title = f"{device_data.get('brand','')} {device_data.get('model','')}".strip() if _is_deep else _cur_cat
-        _disp_icon = _cat_to_icon(_cur_cat)
-        _rec_val_usd = device_data.get("scrap_value_usd", device_data.get("recovery_value_usd", 0.0))
-        _curr_code = st.session_state.get('app_curr', 'USD')
-        try:
-            _rec_val_usd = float(_rec_val_usd) if _rec_val_usd else 2.5
-            _formatted_val = format_recovery_range(_rec_val_usd, _curr_code, uncertainty_pct=20.0)
-        except Exception:
-            _formatted_val = f"${_rec_val_usd:.2f}" if _rec_val_usd else "~$2-5"
-
-        st.markdown(f"""<div class="glass-card" style="text-align:center;padding:16px;margin:12px 0;">
-            <span style="font-size:2.8rem;">{_disp_icon}</span>
-            <h2 style="color:#DC143C;margin:8px 0;">{_disp_title}</h2>
-            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-                {"<span class='tag' style='background:#DC143C;color:#fff;font-weight:bold;'>" + device_data.get('brand','').upper() + "</span>" if _is_deep and device_data.get('brand','') else ""}
-                {"<span class='tag' style='border-color:#FFD700;color:#FFD700;'>💾 " + str(device_data.get('storage','')) + "</span>" if _is_deep and device_data.get('storage','') else ""}
-                {"<span class='tag'>⚡ " + str(device_data.get('ram','')) + "</span>" if _is_deep and device_data.get('ram','') else ""}
-                <span class="tag" style="border-color:#FFD700;color:#FFD700;">💰 {_formatted_val}</span>
-                <span class="tag">📊 {device_data.get('repairability_score', 7)}/10 Repairability</span>
-            </div>
-            {"<p style='color:#aaa;font-size:0.82rem;margin-top:8px;'>🧠 <b>SoC:</b> " + str(device_data.get('processor','')) + " • 📸 <b>Camera:</b> " + str(device_data.get('camera','')) + " • 🔋 <b>Battery:</b> " + str(device_data.get('battery','')) + "</p>" if _is_deep else ""}
-        </div>""", unsafe_allow_html=True)
-
-        # ── 3D VIEWER — ALWAYS SHOWN INSTANTLY ────────────────────────────────
-        st.markdown('<div class="section-header">🔬 LIVE 3D ANATOMY & CASCADE DISASSEMBLY</div>', unsafe_allow_html=True)
-        st.markdown('<p style="color:#94A3B8;font-size:0.82rem;text-align:center;">🖱️ Drag=Rotate • Scroll=Zoom • Slider=Disassemble each part one by one • Click part to inspect</p>', unsafe_allow_html=True)
-
-        try:
-            import streamlit.components.v1 as _stc
-            # Ensure device_data has minimum required fields
-            if not device_data.get('category'):
-                device_data['category'] = _cur_cat
-            _vh = generate_3d_viewer(device_data, height=700)
-            _stc.html(_vh, height=780, scrolling=False)
-        except Exception as _e3d:
-            # Silent fallback — try with bare minimum data
-            try:
-                import streamlit.components.v1 as _stc2
-                _fallback_data = {'category': _cur_cat}
-                _vh2 = generate_3d_viewer(_fallback_data, height=700)
-                _stc2.html(_vh2, height=780, scrolling=False)
-            except Exception:
-                st.info("🔬 3D viewer initializing... Please wait a moment and try again.")
-
-        # ── COMPONENT BREAKDOWN ───────────────────────────────────────────────
-        _comps = device_data.get("components", [])
-        if _comps:
-            st.markdown('<div class="section-header">📦 COMPONENT BREAKDOWN</div>', unsafe_allow_html=True)
-            for _comp in _comps:
-                _haz = "🔴 HAZARDOUS" if _comp.get("hazardous") else "🟢 Safe"
-                _rec = "♻️" if _comp.get("recyclable") else "❌"
-                st.markdown(f'''<div class="step-card" style="display:flex;align-items:center;gap:10px;">
-                    <div style="width:13px;height:13px;border-radius:50%;background:{_comp.get("color","#888")};flex-shrink:0;"></div>
-                    <div style="flex:1;"><strong>{_comp.get("name","")}</strong><br>
-                    <span style="color:#888;font-size:.8rem;">{_comp.get("material","")}</span></div>
-                    <div style="text-align:right;font-size:.8rem;">
-                        <div>⚖️ {_comp.get("weight_pct",0)}%</div>
-                        <div>💰 ${_comp.get("value_usd",0):.2f}</div>
-                        <div>{_haz} {_rec}</div>
-                    </div></div>''', unsafe_allow_html=True)
-
-        # ── PRECIOUS METALS ───────────────────────────────────────────────────
-        _metals = device_data.get("precious_metals", {})
-        if _metals:
-            st.markdown('<div class="section-header">💎 PRECIOUS METALS</div>', unsafe_allow_html=True)
-            _mc = st.columns(min(len(_metals), 5))
-            for _mi, (_metal, _amount) in enumerate(_metals.items()):
-                with _mc[_mi % len(_mc)]:
-                    st.markdown(f'''<div class="metric-card">
-                        <div class="metric-icon">💰</div>
-                        <div class="metric-value">{_amount}</div>
-                        <div class="metric-label">{_metal}</div>
-                    </div>''', unsafe_allow_html=True)
-
-        # ── RECYCLING STEPS + SAFETY ──────────────────────────────────────────
-        _c1, _c2 = st.columns(2)
-        with _c1:
-            st.markdown('<div class="section-header">♻️ RECYCLING STEPS</div>', unsafe_allow_html=True)
-            for _step in device_data.get("recycling_steps", []):
-                st.markdown(f'<div class="step-card">{_step}</div>', unsafe_allow_html=True)
-        with _c2:
-            st.markdown('<div class="section-header">⚠️ SAFETY WARNINGS</div>', unsafe_allow_html=True)
-            for _warn in device_data.get("safety_warnings", []):
-                st.markdown(f'<div class="warning-card">{_warn}</div>', unsafe_allow_html=True)
-            _env = device_data.get("environmental_impact", {})
-            if _env:
-                st.markdown(f'''<div class="glass-card">
-                    <div>🌱 CO₂ Saved: <strong>{_env.get("co2_saved_kg",0)} kg</strong></div>
-                    <div>💧 Water Saved: <strong>{_env.get("water_saved_liters",0)} L</strong></div>
-                    <div>⚡ Energy Saved: <strong>{_env.get("energy_saved_kwh",0)} kWh</strong></div>
-                </div>''', unsafe_allow_html=True)
-
-        _brands = device_data.get("brands", [])
-        if _brands:
-            st.markdown('<div class="section-header">🏭 KNOWN BRANDS</div>', unsafe_allow_html=True)
-            st.markdown('<div style="display:flex;flex-wrap:wrap;gap:6px;">' + ''.join([f'<span class="tag">{b}</span>' for b in _brands]) + '</div>', unsafe_allow_html=True)
-
-    with lab_tab2:
-        st.markdown('<div class="section-header">📸 AI DEVICE IDENTIFICATION</div>', unsafe_allow_html=True)
-        st.markdown('<p style="color:#888;">Upload an image of any electronic device — AI will identify it and show complete recycling info</p>', unsafe_allow_html=True)
-
-        uploaded = st.file_uploader("Upload device image", type=['jpg','jpeg','png','webp'], key="lab3d_upload")
-        if uploaded:
-            st.image(uploaded, width=300)
-            api_key = get_active_gemini_key()
-            # Deep Multimodal Hardware Inspection
-            deep_info = get_deep_device_specs(uploaded.getvalue(), filename=uploaded.name, api_key=api_key)
-
-            st.markdown(f'''<div class="glass-card" style="padding:18px;margin-bottom:15px;border-left:4px solid #DC143C;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-                    <div>
-                        <span class="tag" style="background:#DC143C;color:#fff;font-weight:bold;">{deep_info.get('brand','REALME').upper()}</span>
-                        <span class="tag" style="color:#FFD700;border-color:#FFD700;">💾 {deep_info.get('storage','256 GB UFS 3.1')}</span>
-                        <span class="tag">⚡ {deep_info.get('ram','12 GB RAM')}</span>
-                        <h3 style="color:#f1f1f1;margin:8px 0 4px 0;">{deep_info.get('model','Device Model')}</h3>
-                        <p style="color:#bbb;font-size:0.85rem;margin:0;">
-                            🧠 <b>SoC:</b> {deep_info.get('processor','N/A')} • 📸 <b>Camera:</b> {deep_info.get('camera','N/A')} • 🔋 <b>Battery:</b> {deep_info.get('battery','N/A')}
-                        </p>
-                        <p style="color:#888;font-size:0.8rem;margin-top:4px;">✨ <b>Aesthetics:</b> {deep_info.get('color_finish','Standard')}</p>
-                    </div>
-                    <div style="text-align:right;">
-                        <div style="font-size:1.4rem;font-weight:bold;color:#FFD700;">💰 ${deep_info.get('scrap_value_usd', 23.40):.2f}</div>
-                        <div style="font-size:0.75rem;color:#888;">Estimated Raw Scrap Yield</div>
-                        <div style="font-size:0.8rem;color:#2ecc71;margin-top:4px;">Resale: ~${deep_info.get('secondary_market_value_usd', 165.0):.2f}</div>
-                    </div>
-                </div>
-            </div>''', unsafe_allow_html=True)
-
-            # Interactive 3D Model with Disassembly Manual
-            st.markdown('<div class="section-header">🎨 3D EXPLODED ANATOMY & PHYSICAL TEARDOWN GUIDE</div>', unsafe_allow_html=True)
-            st.markdown('<p style="color:#888;font-size:.8rem;text-align:center;">🖱️ Rotate 360° • Zoom • Toggle Exploded/Assembled • Click "📖 Manual Teardown" for Step-by-Step physical opening guidance</p>', unsafe_allow_html=True)
-            try:
-                viewer_html = generate_3d_viewer(deep_info, height=680)
-                import streamlit.components.v1 as stc
-                stc.html(viewer_html, height=780, scrolling=False)
-            except Exception as e:
-                st.warning(f"3D viewer initializing... ({e})")
-
-            # Precious Metals
-            st.markdown('<div class="section-header">💎 PREVIOUS METALS & RECOVERY VALUATION</div>', unsafe_allow_html=True)
-            metals = deep_info.get("precious_metals", {})
-            if metals:
-                mc = st.columns(min(len(metals), 6))
-                for i, (metal, amt) in enumerate(metals.items()):
-                    with mc[i % len(mc)]:
-                        st.markdown(f'''<div class="metric-card">
-                            <div class="metric-icon">💰</div>
-                            <div class="metric-value">{amt}</div>
-                            <div class="metric-label">{metal}</div>
-                        </div>''', unsafe_allow_html=True)
-
-            # Dismantling Guide & Safety
-            c_d1, c_d2 = st.columns(2)
-            with c_d1:
-                st.markdown('<div class="section-header">🔧 STEP-BY-STEP PHYSICAL DISMANTLING GUIDE</div>', unsafe_allow_html=True)
-                for step in deep_info.get("dismantling_steps", []):
-                    st.markdown(f'<div class="step-card">{step}</div>', unsafe_allow_html=True)
-            with c_d2:
-                st.markdown('<div class="section-header">⚠️ MANDATORY SAFETY DIRECTIVES</div>', unsafe_allow_html=True)
-                for warn in deep_info.get("safety_warnings", []):
-                    st.markdown(f'<div class="warning-card">{warn}</div>', unsafe_allow_html=True)
-
-        # Document upload
-        st.markdown('<div class="section-header">📄 DOCUMENT ANALYSIS</div>', unsafe_allow_html=True)
-        doc_file = st.file_uploader("Upload PDF/CSV for device info extraction", type=['pdf','csv','txt'], key="lab3d_doc")
-        if doc_file:
-            if doc_file.name.endswith('.csv'):
-                import pandas as pd
-                df = pd.read_csv(doc_file)
-                st.dataframe(df.head(20))
-                st.info(f"📊 {len(df)} rows, {len(df.columns)} columns found")
-            else:
-                content = doc_file.read().decode('utf-8', errors='ignore')
-                st.text_area("Document Content", content[:3000], height=200)
-
-    with lab_tab3:
-        st.markdown('<div class="section-header">📚 E-WASTE KNOWLEDGE DATABASE</div>', unsafe_allow_html=True)
-
-        # Search
-        search_q = st.text_input("🔍 Search devices, materials, components...", key="lab3d_search")
-
-        # Knowledge cards
-        cols = st.columns(3)
-        filtered = DEVICE_KNOWLEDGE
-        if search_q:
-            filtered = {k:v for k,v in DEVICE_KNOWLEDGE.items() if search_q.lower() in k.lower() or any(search_q.lower() in c["name"].lower() or search_q.lower() in c["material"].lower() for c in v.get("components",[]))}
-
-        for i, (cat, data) in enumerate(filtered.items()):
-            with cols[i % 3]:
-                n_comp = len(data.get("components", []))
-                n_haz = sum(1 for c in data.get("components",[]) if c["hazardous"])
-                st.markdown(f'''<div class="glass-card" style="text-align:center;">
-                    <div style="font-size:2rem;">{data.get("icon","📦")}</div>
-                    <h4 style="color:#DC143C;margin:5px 0;">{cat}</h4>
-                    <div style="font-size:.8rem;color:#888;">
-                        📦 {n_comp} components<br>
-                        ⚠️ {n_haz} hazardous<br>
-                        💰 ${data.get("recovery_value_usd",0):.2f} value<br>
-                        🔧 {data.get("repair_difficulty","N/A")}<br>
-                        🏭 {len(data.get("brands",[]))} brands
-                    </div>
-                </div>''', unsafe_allow_html=True)
-
-        # Stats
-        st.markdown('<div class="section-header">📊 DATABASE STATS</div>', unsafe_allow_html=True)
-        total_comp = sum(len(v.get("components",[])) for v in DEVICE_KNOWLEDGE.values())
-        total_metals = sum(len(v.get("precious_metals",{})) for v in DEVICE_KNOWLEDGE.values())
-        total_brands = sum(len(v.get("brands",[])) for v in DEVICE_KNOWLEDGE.values())
-        sc1,sc2,sc3,sc4 = st.columns(4)
-        with sc1: st.markdown(f'<div class="metric-card"><div class="metric-icon">📦</div><div class="metric-value">{len(DEVICE_KNOWLEDGE)}</div><div class="metric-label">CATEGORIES</div></div>', unsafe_allow_html=True)
-        with sc2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🔧</div><div class="metric-value">{total_comp}</div><div class="metric-label">COMPONENTS</div></div>', unsafe_allow_html=True)
-        with sc3: st.markdown(f'<div class="metric-card"><div class="metric-icon">💎</div><div class="metric-value">{total_metals}</div><div class="metric-label">METAL TYPES</div></div>', unsafe_allow_html=True)
-        with sc4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🏭</div><div class="metric-value">{total_brands}</div><div class="metric-label">BRANDS</div></div>', unsafe_allow_html=True)
-
-    with lab_tab4:
-        st.markdown('<div class="section-header">📊 COMPARATIVE ANALYTICS</div>', unsafe_allow_html=True)
-
-        # Recovery value comparison
-        try:
-            import plotly.graph_objects as go
-            cats = list(DEVICE_KNOWLEDGE.keys())
-            values = [v.get("recovery_value_usd",0) for v in DEVICE_KNOWLEDGE.values()]
-            icons = [v.get("icon","") for v in DEVICE_KNOWLEDGE.values()]
-
-            fig = go.Figure(go.Bar(x=[f"{ic} {c}" for ic,c in zip(icons,cats)], y=values, marker_color='#DC143C', text=[f"${v:.0f}" for v in values], textposition='auto'))
-            fig.update_layout(title="💰 Recovery Value by Device ($)", template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', height=350, margin=dict(t=40,b=80))
-            st.plotly_chart(fig, use_container_width=True)
-
-            # Environmental impact
-            co2 = [v.get("environmental_impact",{}).get("co2_saved_kg",0) for v in DEVICE_KNOWLEDGE.values()]
-            fig2 = go.Figure(go.Bar(x=[f"{ic} {c}" for ic,c in zip(icons,cats)], y=co2, marker_color='#00FF7F', text=[f"{c}kg" for c in co2], textposition='auto'))
-            fig2.update_layout(title="🌱 CO₂ Saved by Recycling (kg)", template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', height=350, margin=dict(t=40,b=80))
-            st.plotly_chart(fig2, use_container_width=True)
-
-            # Repairability
-            repair = [v.get("repairability_score",0) for v in DEVICE_KNOWLEDGE.values()]
-            fig3 = go.Figure(go.Bar(x=[f"{ic} {c}" for ic,c in zip(icons,cats)], y=repair, marker_color='#FFD700', text=[f"{r}/10" for r in repair], textposition='auto'))
-            fig3.update_layout(title="🔧 Repairability Score (/10)", template="plotly_dark", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', height=350, margin=dict(t=40,b=80))
-            st.plotly_chart(fig3, use_container_width=True)
-        except Exception as e:
-            st.warning(f"Charts loading... ({e})")
-
-
 # ═══ RECYCLING CENTERS DIRECTORY ═══
 elif page_id == "centers":
     st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">📍 AUTHORIZED RECYCLING CENTERS</h1>', unsafe_allow_html=True)
@@ -3432,7 +3014,7 @@ elif page_id == "about":
     </div>''', unsafe_allow_html=True)
     st.markdown('''<p style="text-align:center;color:#aaa;font-size:1rem;max-width:800px;margin:16px auto;">
         A production-ready AI system for autonomous electronic waste classification, precious-metal yield forecasting, 
-        3D robotic disassembly guidance, regulatory compliance verification and ESG reporting — built to be sold to enterprises.
+        automated ML training, regulatory compliance verification and ESG reporting — built to be sold to enterprises.
     </p>''', unsafe_allow_html=True)
     st.markdown('''<div class="animated-line"></div>''', unsafe_allow_html=True)
 
@@ -3441,7 +3023,7 @@ elif page_id == "about":
     highlights = [
         ("♻️","4,200+","Inventory Items","#00FF7F"),
         ("🗄️","10","Relational DB Tables","#00BFFF"),
-        ("🔬","7","3D Device Models","#FFD700"),
+        ("📤","9+","Auto-ML Datasets","#FFD700"),
         ("📜","12","Global Regulations","#DC143C"),
     ]
     for col,(icon,val,label,color) in zip([h1,h2,h3,h4], highlights):
@@ -3458,7 +3040,7 @@ elif page_id == "about":
     arch = [
         ("🧠","AI & Vision Engine","Gemini 3.8 Multi-modal|Scikit-Learn Ensembles|Hardware Spectrometry|NLP Chatbot Engine","#00BFFF"),
         ("🗄️","Relational Database","SQLite 3.x ACID Engine|10 Relational Schemas|4,872 Certified Rows|Live SQL Terminal","#00FF7F"),
-        ("🔬","3D Holography Lab","Three.js WebGL Engine|300 Quantum Particles|Laser Sweep + Rings|Multi-Layer PCB View","#FFD700"),
+        ("📤","Auto-ML Pipeline","Auto-Clean & Impute|Leak-Free Split & Encode|7-Model Cross-Val|Live Predict & Export","#FFD700"),
         ("📜","Compliance Engine","EU WEEE 2012/19/EU|RoHS 2011/65/EU|Basel Convention|India E-Waste Rules 2022","#DC143C"),
     ]
     for col,(icon,title,body,color) in zip([ac1,ac2,ac3,ac4], arch):

@@ -151,22 +151,17 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert nav_radio.options[0] == "🏠 Command Center"
     assert nav_radio.options[1] == "📤 Upload & Auto-Train Dataset"
     assert "Digital Autopsy" not in " ".join(nav_radio.options)
+    assert "3D Disassembly Lab" not in " ".join(nav_radio.options)
 
-    # Verify Dashboard shows original student identity & USN before USN removal
+    # Verify Dashboard shows original student identity & USN and has no 3D Lab buttons
     dash_html = "\n".join(m.value for m in at.markdown)
     assert "AZHAR FAREED MULLA" in dash_html
     assert "2SA25MC002" in dash_html
+    assert all(b.key not in ("dash_quick_3d", "dash_btn_3d") for b in at.button)
 
-    # Test Dashboard button navigation + sidebar radio sync
-    dash_btn = [b for b in at.button if b.key == "dash_btn_3d"][0]
+    # Test Dashboard button navigation + sidebar radio sync (via Auto-Train Quick Start)
+    dash_btn = [b for b in at.button if b.key == "dash_btn_auto_ds"][0]
     dash_btn.click()
-    at.run()
-    assert len(at.exception) == 0, str([e.message for e in at.exception])
-    assert at.session_state["current_page"] == "🔬 3D Disassembly Lab"
-
-    # Navigate to Upload & Auto-Train Dataset via sidebar radio
-    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
-    nav_radio.set_value("📤 Upload & Auto-Train Dataset")
     at.run()
     assert len(at.exception) == 0, str([e.message for e in at.exception])
     assert at.session_state["current_page"] == "📤 Upload & Auto-Train Dataset"
