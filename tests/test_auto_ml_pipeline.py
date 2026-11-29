@@ -146,14 +146,27 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     at.run()
     assert len(at.exception) == 0, str([e.message for e in at.exception])
 
-    # Verify Upload & Auto-Train Dataset is the 1st option after Enterprise Dashboard
+    # Verify Upload & Auto-Train Dataset is the 1st option after Dashboard ("🏠 Command Center")
     nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
-    assert nav_radio.options[0] == "🏠 Enterprise Dashboard"
+    assert nav_radio.options[0] == "🏠 Command Center"
     assert nav_radio.options[1] == "📤 Upload & Auto-Train Dataset"
+    assert "Digital Autopsy" not in " ".join(nav_radio.options)
 
-    # Navigate via Dashboard Quick Start button
-    dash_btn = [b for b in at.button if b.key == "dash_v2_auto_ds"][0]
+    # Verify Dashboard shows original student identity & USN before USN removal
+    dash_html = "\n".join(m.value for m in at.markdown)
+    assert "AZHAR FAREED MULLA" in dash_html
+    assert "2SA25MC002" in dash_html
+
+    # Test Dashboard button navigation + sidebar radio sync
+    dash_btn = [b for b in at.button if b.key == "dash_btn_3d"][0]
     dash_btn.click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["current_page"] == "🔬 3D Disassembly Lab"
+
+    # Navigate to Upload & Auto-Train Dataset via sidebar radio
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📤 Upload & Auto-Train Dataset")
     at.run()
     assert len(at.exception) == 0, str([e.message for e in at.exception])
     assert at.session_state["current_page"] == "📤 Upload & Auto-Train Dataset"

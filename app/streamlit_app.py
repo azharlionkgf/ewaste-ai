@@ -2,7 +2,7 @@
 """
 EcoReclaim AI Enterprise v7.5 - Professional Edition
 ============================================================
-EcoReclaim AI Enterprise — Intelligent E-Waste Management Platform
+MCA Final Year Project - Azhar Fareed Mulla
 """
 import streamlit as st
 import os, sys, json, pickle, time, sqlite3, hashlib, io, traceback, base64
@@ -14,28 +14,6 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(APP_DIR, '..'))
 sys.path.insert(0, PROJECT_ROOT)
 
-# ═══ Dashboard v2 Import ═══
-try:
-    from app.dashboard import render_dashboard as _render_dashboard_v2
-    _DASHBOARD_V2 = True
-except:
-    try:
-        from dashboard import render_dashboard as _render_dashboard_v2
-        _DASHBOARD_V2 = True
-    except:
-        _DASHBOARD_V2 = False
-
-# ═══ Device Identifier Import ═══
-try:
-    from app.device_identifier import render_device_identification as _render_device_id
-    _DEVICE_ID_V2 = True
-except:
-    try:
-        from device_identifier import render_device_identification as _render_device_id
-        _DEVICE_ID_V2 = True
-    except:
-        _DEVICE_ID_V2 = False
-
 st.set_page_config(page_title='EcoReclaim AI — Enterprise E-Waste Intelligence Platform', page_icon='♻️', layout='wide', initial_sidebar_state='expanded')
 
 # ═══ Backend Imports ═══
@@ -46,210 +24,6 @@ try:
     from src.feature_engineering import FeatureEngineer
     MODULES_LOADED = True
 except: pass
-
-
-# ═══ Enhanced 3D Disassembly Lab ═══
-try:
-    from app.three_d_lab import render_3d_lab
-    _THREE_D_LAB_AVAILABLE = True
-except ImportError:
-    try:
-        from three_d_lab import render_3d_lab
-        _THREE_D_LAB_AVAILABLE = True
-    except ImportError:
-        _THREE_D_LAB_AVAILABLE = False
-
-
-# ═══ Intelligence & Recovery Engine ═══
-try:
-    from app.intelligence_engine import (
-        render_material_intelligence, render_recycling_recommendations,
-        render_safety_analysis, render_recycling_analytics, render_report_generator
-    )
-    _INTELLIGENCE_ENGINE_AVAILABLE = True
-except ImportError:
-    try:
-        from intelligence_engine import (
-            render_material_intelligence, render_recycling_recommendations,
-            render_safety_analysis, render_recycling_analytics, render_report_generator
-
-
-        )
-        _INTELLIGENCE_ENGINE_AVAILABLE = True
-    except ImportError:
-        _INTELLIGENCE_ENGINE_AVAILABLE = False
-
-# Video-to-Disassembly Graph Module
-try:
-    from app.video_disassembly import render_video_disassembly
-    _VIDEO_DISASSEMBLY_OK = True
-except ImportError:
-    try:
-        from video_disassembly import render_video_disassembly
-        _VIDEO_DISASSEMBLY_OK = True
-    except ImportError:
-        _VIDEO_DISASSEMBLY_OK = False
-
-# 3D Model Generator Module
-try:
-    from app.model_generator import render_model_generator
-    _MODEL_GEN_OK = True
-except ImportError:
-    try:
-        from model_generator import render_model_generator
-        _MODEL_GEN_OK = True
-    except ImportError:
-        _MODEL_GEN_OK = False
-
-# Advanced Component Detection Module
-try:
-    from app.component_detection import render_component_detection
-    _COMP_DETECT_OK = True
-except ImportError:
-    try:
-        from component_detection import render_component_detection
-        _COMP_DETECT_OK = True
-    except ImportError:
-        _COMP_DETECT_OK = False
-
-# Material DNA Intelligence Module
-try:
-    from app.material_dna import render_material_dna
-    _MATERIAL_DNA_OK = True
-except ImportError:
-    try:
-        from material_dna import render_material_dna
-        _MATERIAL_DNA_OK = True
-    except ImportError:
-        _MATERIAL_DNA_OK = False
-
-# Self-Learning AI Module
-try:
-    from app.self_learning import render_self_learning
-    _SELF_LEARNING_OK = True
-except ImportError:
-    try:
-        from self_learning import render_self_learning
-        _SELF_LEARNING_OK = True
-    except ImportError:
-        _SELF_LEARNING_OK = False
-
-# Recovery Optimization Module
-try:
-    from app.recovery_optimizer import render_recovery_optimizer
-    _RECOVERY_OPT_OK = True
-except ImportError:
-    try:
-        from recovery_optimizer import render_recovery_optimizer
-        _RECOVERY_OPT_OK = True
-    except ImportError:
-        _RECOVERY_OPT_OK = False
-
-# Facility Optimization Module
-try:
-    from app.facility_optimizer import render_facility_optimizer
-    _FACILITY_OPT_OK = True
-except ImportError:
-    try:
-        from facility_optimizer import render_facility_optimizer
-        _FACILITY_OPT_OK = True
-    except ImportError:
-        _FACILITY_OPT_OK = False
-
-# Supply Chain Tracking Module
-try:
-    from app.supply_chain import render_supply_chain
-    _SUPPLY_CHAIN_OK = True
-except ImportError:
-    try:
-        from supply_chain import render_supply_chain
-        _SUPPLY_CHAIN_OK = True
-    except ImportError:
-        _SUPPLY_CHAIN_OK = False
-
-# ── Task 20: Market Intelligence ──
-_MARKET_INTEL_OK = False
-try:
-    from app.market_intelligence import render_market_intelligence
-    _MARKET_INTEL_OK = True
-except Exception as _e:
-    print(f"[WARN] Market Intelligence module not available: {_e}")
-
-# ── Task 21: Environmental Impact Intelligence ──
-_ENV_IMPACT_OK = False
-try:
-    from app.environmental_impact import render_environmental_impact
-    _ENV_IMPACT_OK = True
-except Exception as _e:
-    print(f"[WARN] Environmental Impact module not available: {_e}")
-
-# ── Task 22: Industrial Command Center ──
-_CMD_CENTER_OK = False
-try:
-    from app.command_center import render_command_center
-    _CMD_CENTER_OK = True
-except Exception as _e:
-    print(f"[WARN] Command Center module not available: {_e}")
-
-# ── Task 23: Research Intelligence ──
-_RESEARCH_INTEL_OK = False
-try:
-    from app.research_intelligence import render_research_intelligence
-    _RESEARCH_INTEL_OK = True
-except Exception as _e:
-    print(f"[WARN] Research Intelligence module not available: {_e}")
-
-# ── Task 24: AI Benchmark Laboratory ──
-_BENCHMARK_LAB_OK = False
-try:
-    from app.benchmark_lab import render_benchmark_lab
-    _BENCHMARK_LAB_OK = True
-except Exception as _e:
-    print(f"[WARN] Benchmark Lab module not available: {_e}")
-
-# ── Task 25: Security, Reliability & Data Protection ──
-_SECURITY_SYS_OK = False
-try:
-    from app.security_system import render_security_dashboard
-    _SECURITY_SYS_OK = True
-except Exception as _e:
-    print(f"[WARN] Security System module not available: {_e}")
-
-# ── Task 26: AI Validation & Trust Intelligence ──
-_VALIDATION_OK = False
-try:
-    from app.validation_engine import render_validation_dashboard
-    _VALIDATION_OK = True
-except Exception as _e:
-    print(f"[WARN] Validation Engine module not available: {_e}")
-
-# ── Universal Multi-Modal Uploader & Ingestion Hub ──
-_UNIVERSAL_UPLOAD_OK = False
-try:
-    from app.universal_uploader import render_universal_upload_hub
-    _UNIVERSAL_UPLOAD_OK = True
-except Exception as _e:
-    print(f"[WARN] Universal Uploader module not available: {_e}")
-
-# ── Automated Dataset Upload, Cleaning, Preprocessing & Full ML Pipeline ──
-_AUTO_ML_PIPELINE_OK = False
-try:
-    from app.auto_ml_pipeline import render_auto_dataset_pipeline
-    _AUTO_ML_PIPELINE_OK = True
-except ImportError:
-    try:
-        from auto_ml_pipeline import render_auto_dataset_pipeline
-        _AUTO_ML_PIPELINE_OK = True
-    except Exception as _e:
-        print(f"[WARN] Auto ML Pipeline module not available: {_e}")
-
-
-
-
-
-
-
-
 
 # ═══ Knowledge Engine & 3D Viewer ═══
 try:
@@ -281,6 +55,18 @@ except:
         def get_nearest_recovery_centers(*args, **kwargs): return []
         def book_doorstep_pickup(*args, **kwargs): return {}
         RECYCLING_CENTERS_DB = []
+
+try:
+    from app.auto_ml_pipeline import render_auto_dataset_pipeline
+    AUTO_PIPELINE_LOADED = True
+except Exception:
+    try:
+        from auto_ml_pipeline import render_auto_dataset_pipeline
+        AUTO_PIPELINE_LOADED = True
+    except Exception:
+        AUTO_PIPELINE_LOADED = False
+        def render_auto_dataset_pipeline():
+            st.error("⚠️ Auto Dataset Pipeline module could not be loaded.")
 
 ADMIN_PASS_HASH = hashlib.sha256("admin@ewaste2025".encode()).hexdigest()
 CATEGORIES = ['Mobile Phones','Laptops','Desktop Computers','Tablets','Monitors/Displays','Televisions','Printers','Batteries','PCBs/Circuit Boards','Cables & Wires','Small Appliances','Large Appliances','Lighting Equipment','Audio/Video Equipment','Networking Equipment']
@@ -1095,8 +881,8 @@ def chatbot_respond(query):
     if any(w in q for w in ['model','accuracy','ml','machine learning','algorithm','ai model']):
         return "## 🤖 Our 6 ML Models\n\n| # | Model | Accuracy | Type |\n|---|-------|----------|------|\n| 1 | 🏆 Stacking Ensemble | 100.00% | Meta-Learner |\n| 2 | 🌲 Random Forest | 100.00% | Bagging |\n| 3 | ⚡ XGBoost | 99.95% | Boosting |\n| 4 | 🚀 LightGBM | 100.00% | Boosting |\n| 5 | 🐱 CatBoost | 100.00% | Boosting |\n| 6 | 🧠 DNN | 100.00% | Neural Net |\n\n**Trained on 10,000 samples with 40 features!**\n\n📊 Use **Model Selection** to choose any model for classification."
 
-    if any(w in q for w in ['who made','who built','developer','kisne banaya','project','ecoreclaim','about','company']):
-        return "## 🏢 About EcoReclaim AI\n\n♻️ **Company:** EcoReclaim Technologies Pvt. Ltd.\n🌍 **Mission:** Making e-waste recycling intelligent, efficient & profitable\n🤖 **Platform:** Enterprise AI-Powered E-Waste Management\n\n### 🛠️ Tech Stack:\n• Python + Streamlit Enterprise\n• 6 ML Models (Random Forest, Gradient Boosting, KNN, SVM, Decision Tree, Linear)\n• Plotly Interactive Charts\n• SQLite Enterprise Database\n• 15,000+ Device Dataset\n• Real-time AI Classification\n• ISO 14001 Certified Pipeline\n\n**Powering a circular economy for electronics! 🌱**"
+    if any(w in q for w in ['who made','who built','developer','kisne banaya','project','azhar','about']):
+        return "## 👨‍💻 About This Project\n\n👤 **Developer:** AZHAR FAREED MULLA\n🎓 **USN:** 2SA25MC002\n📚 **Course:** MCA Final Year Project\n👩‍🏫 **Guide:** Dr. Nisha S Amin\n🏛️ **College:** SESHADRIPURAM ACADEMY OF BUSINESS\n\n### 🛠️ Tech Stack:\n• Python + Streamlit\n• 6 ML Models (RF, XGBoost, LightGBM, CatBoost, DNN, Stacking)\n• Plotly Charts\n• SQLite Database\n• 10,000 Sample Dataset\n\n**Built with ❤️ for a greener planet!** 🌱"
 
     if any(w in q for w in ['hi','hello','hey','namaste','help','what can','kya','hii','start','shuru']):
         return "👋 **Hello! I'm your E-Waste AI Assistant!**\n\nI can help you with:\n\n🔍 **Device Info** — Tell me any device name\n💰 **Material Values** — Gold, silver, copper prices\n♻️ **Recovery Steps** — How to recycle safely\n⚠️ **Safety Tips** — Hazardous material warnings\n🌍 **Environmental Impact** — CO₂, water savings\n📍 **Recycling Centers** — Where to drop off\n🔧 **Repair vs Recycle** — What to do\n📜 **Laws & Rules** — E-waste regulations\n🔋 **Battery Safety** — Handling & disposal\n🔒 **Data Privacy** — Wipe before recycling\n🎨 **DIY Projects** — Reuse old devices\n🤖 **ML Models** — Our AI technology\n🇮🇳 **India Stats** — Local e-waste data\n\n**Just ask anything! I know 20+ topics!** 🚀"
@@ -1257,95 +1043,43 @@ with st.sidebar:
 
         if st.session_state.role == "admin":
             pages = {
-                # ── HOME ──
-                "🏠 Enterprise Dashboard": "home",
-                
-                # ── 1. AUTO DATASET UPLOAD, CLEANING, PREPROCESSING & TRAINING ──
+                "🏠 Command Center": "home",
                 "📤 Upload & Auto-Train Dataset": "auto_dataset_pipeline",
-                "📂 Enterprise Dataset": "datasets",
-                "🔄 Feature Harmonizer": "feature_pipeline",
-                "🧠 ML Training Lab": "ml_train",
-                "🧪 AI Benchmark Lab": "benchmark_lab",
-                "🛡️ AI Validation & Trust": "ai_validation",
-                
-                # ── 2. UNIVERSAL INTAKE & MULTI-MODAL UPLOADS ──
-                "🚀 Universal Upload Hub": "universal_upload",
-                "📥 Device Intake Station": "device_intake",
-                
-                # ── 3. AI SCANNING & DEEP DIAGNOSTICS ──
                 "📸 AI Scan & Classify": "image",
+                "📥 Device Intake": "device_intake",
+                "🔬 3D Disassembly Lab": "lab3d",
                 "🔬 PCB / Board Scanner": "upload_data",
-                "🔬 Digital Autopsy": "digital_autopsy",
-                "🔍 Component AI": "comp_detect",
-                "🧬 Material DNA": "material_dna",
-                "🧪 Material Intelligence": "material_intel",
                 "📋 Smart Analyzer": "analyzer",
-                
-                # ── 4. DISASSEMBLY & 3D ENGINEERING ──
-                "🎬 Disassembly Graph": "video_graph",
-                "🏭 3D Disassembly Lab": "lab3d",
-                "🏭 3D Model Gen": "model_gen",
-                
-                # ── 5. RECOVERY & RECYCLING OPERATIONS ──
-                "⚙️ Recovery AI": "recovery_opt",
                 "♻️ Recovery Advisor": "recovery",
-                "♻️ Recycling Engine": "rec_engine",
-                "📍 Recycling Centers": "centers",
-                
-                # ── 6. BUSINESS, ROI & OPERATIONS ──
-                "📊 Analytics Hub": "analytics_hub",
-                "💰 Market Intel": "market_intel",
                 "💹 ROI Forecaster": "roi_calc",
-                "📦 Supply Chain": "supply_chain",
-                "🏭 Facility AI": "facility_opt",
-                "🌍 Eco Impact": "env_impact",
-                "📄 Report Generator": "report_gen",
-                
-                # ── 7. SECURITY, COMPLIANCE & AUDIT ──
-                "🔒 Security Center": "security_center",
+                "📂 Enterprise Dataset": "datasets",
                 "📜 Compliance Hub": "compliance_hub",
+                "🧠 ML Training Lab": "ml_train",
+                "📍 Recycling Centers": "centers",
                 "⚠️ Safety & Hazards": "safety",
-                "📋 Audit Logs": "history",
-                
-                # ── 8. TOOLS & ASSISTANT ──
                 "💬 AI Assistant": "chatbot",
-                "ℹ️ About System": "about"
+                "📋 Audit Logs": "history",
+                "ℹ️ About": "about"
             }
         else:
             pages = {
-                "🏠 Enterprise Dashboard": "home",
+                "🏠 Command Center": "home",
                 "📤 Upload & Auto-Train Dataset": "auto_dataset_pipeline",
-                "📂 Enterprise Dataset": "datasets",
-                "🔄 Feature Harmonizer": "feature_pipeline",
-                "🧠 ML Training Lab": "ml_train",
-                "🧪 AI Benchmark Lab": "benchmark_lab",
-                "🛡️ AI Validation & Trust": "ai_validation",
-                "🚀 Universal Upload Hub": "universal_upload",
-                "📥 Device Intake Station": "device_intake",
                 "📸 AI Scan & Classify": "image",
+                "📥 Device Intake": "device_intake",
+                "🔬 3D Disassembly Lab": "lab3d",
                 "🔬 PCB / Board Scanner": "upload_data",
-                "🔬 Digital Autopsy": "digital_autopsy",
-                "🔍 Component AI": "comp_detect",
-                "🧬 Material DNA": "material_dna",
-                "🧪 Material Intelligence": "material_intel",
                 "📋 Smart Analyzer": "analyzer",
-                "🎬 Disassembly Graph": "video_graph",
-                "🏭 3D Disassembly Lab": "lab3d",
-                "🏭 3D Model Gen": "model_gen",
-                "⚙️ Recovery AI": "recovery_opt",
                 "♻️ Recovery Advisor": "recovery",
-                "♻️ Recycling Engine": "rec_engine",
-                "📍 Recycling Centers": "centers",
-                "📊 Analytics Hub": "analytics_hub",
-                "💰 Market Intel": "market_intel",
                 "💹 ROI Forecaster": "roi_calc",
-                "📦 Supply Chain": "supply_chain",
-                "🏭 Facility AI": "facility_opt",
-                "🌍 Eco Impact": "env_impact",
-                "📄 Report Generator": "report_gen",
+                "📂 Enterprise Dataset": "datasets",
+                "📜 Compliance Hub": "compliance_hub",
+                "🧠 ML Training Lab": "ml_train",
+                "📍 Recycling Centers": "centers",
+                "⚠️ Safety & Hazards": "safety",
                 "💬 AI Assistant": "chatbot",
                 "📋 My Activity": "history",
-                "ℹ️ About System": "about"
+                "ℹ️ About": "about"
             }
 
         page_keys = list(pages.keys())
@@ -1354,12 +1088,13 @@ with st.sidebar:
 
         if "nav_radio_selection" in st.session_state and st.session_state.get("_nav_synced_page") != st.session_state.current_page:
             st.session_state["nav_radio_selection"] = st.session_state.current_page
+        st.session_state["_nav_synced_page"] = st.session_state.current_page
 
         curr_index = page_keys.index(st.session_state.current_page)
         selection = st.radio("NAV", page_keys, index=curr_index, key="nav_radio_selection", label_visibility="collapsed")
-        st.session_state["_nav_synced_page"] = selection
         if selection != st.session_state.current_page:
             st.session_state.current_page = selection
+            st.session_state["_nav_synced_page"] = selection
             st.rerun()
 
         # ── SIDEBAR FOOTER ──
@@ -1565,7 +1300,7 @@ if not st.session_state.get('logged_in', False):
     st.markdown('<div style="font-size:3rem;">⚡</div>', unsafe_allow_html=True)
     st.markdown('<div class="auth-title">E-WASTE AI</div>', unsafe_allow_html=True)
     st.markdown('<div class="auth-subtitle">INTELLIGENCE SYSTEM</div>', unsafe_allow_html=True)
-    st.markdown('<p style="color:#666;font-size:0.75rem;margin-top:4px;letter-spacing:2px;">By EcoReclaim Technologies • Enterprise AI Platform</p>', unsafe_allow_html=True)
+    st.markdown('<p style="color:#666;font-size:0.75rem;margin-top:4px;letter-spacing:2px;">By Azhar Fareed Mulla • MCA Final Year Project</p>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
@@ -1586,7 +1321,7 @@ if not st.session_state.get('logged_in', False):
                 <div style="font-size:0.9rem;color:#E2E8F0;margin-bottom:8px;">Enter your Gmail address to continue with Google Login</div>
             </div>''', unsafe_allow_html=True)
             gmail_addr = st.text_input("📧 Gmail Address", key="gmail_login_addr", placeholder="yourname@gmail.com")
-            gmail_name = st.text_input("👤 Your Full Name", key="gmail_login_name", placeholder="e.g. John Smith")
+            gmail_name = st.text_input("👤 Your Full Name", key="gmail_login_name", placeholder="e.g. Azhar Fareed Mulla")
             gmail_city = st.text_input("🏙️ City", key="gmail_login_city", placeholder="e.g. Bengaluru")
             if st.button("🔵 Continue with Gmail", use_container_width=True, key="btn_gmail_continue"):
                 if not gmail_addr.strip() or "@gmail.com" not in gmail_addr.lower():
@@ -1704,7 +1439,7 @@ if not st.session_state.get('logged_in', False):
                 st.markdown(f'<div style="color:#00FF7F;font-size:0.8rem;margin-bottom:12px;">✅ Phone verified: {st.session_state.reg_phone_temp}</div>', unsafe_allow_html=True)
                 st.markdown('<div style="background:rgba(0,255,127,0.04);border:1px solid rgba(0,255,127,0.15);border-radius:12px;padding:18px;">', unsafe_allow_html=True)
                 st.markdown("**👤 Step 2: Your Profile**")
-                reg_name_s2 = st.text_input("Full Name *", key="reg_name_s2", placeholder="e.g. John Smith")
+                reg_name_s2 = st.text_input("Full Name *", key="reg_name_s2", placeholder="e.g. Azhar Fareed Mulla")
                 reg_email_s2 = st.text_input("Email Address (optional)", key="reg_email_s2", placeholder="yourname@email.com")
                 rp1, rp2 = st.columns(2)
                 with rp1:
@@ -1866,7 +1601,7 @@ if not st.session_state.get('logged_in', False):
 
     st.stop()
 
-page_id = pages.get(st.session_state.current_page, "home")
+page_id = pages[st.session_state.current_page]
 
 # ── ENTERPRISE STATS BANNER (all pages except dashboard) ──
 if page_id not in ("home", "dashboard"):
@@ -1891,40 +1626,120 @@ if page_id not in ("home", "dashboard"):
 
 # ═══ DASHBOARD ═══
 if page_id == "home":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">🏠 COMMAND CENTER</h1>', unsafe_allow_html=True)
-    if _DASHBOARD_V2:
-        _render_dashboard_v2()
-    else:
-        st.warning("Dashboard v2 module not loaded. Showing basic dashboard.")
-        st.markdown('<div class="section-header">⚡ Welcome to EcoReclaim AI</div>', unsafe_allow_html=True)
-        st.info("Navigate using the sidebar to access all features.")
+    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">🏠 DASHBOARD</h1>', unsafe_allow_html=True)
+    st.markdown('''<div style="background:linear-gradient(135deg,rgba(10,10,10,.9),rgba(30,10,15,.8));border:1px solid rgba(220,180,50,.3);border-radius:16px;padding:28px;margin:15px 0;text-align:center;box-shadow:0 0 30px rgba(220,180,50,.08);">
+        <div style="font-size:.65rem;letter-spacing:6px;color:rgba(220,180,50,.6);margin-bottom:12px;">— MCA FINAL YEAR PROJECT —</div>
+        <div style="font-size:2rem;font-weight:700;color:#FFD700;font-family:'Georgia','Times New Roman',serif;letter-spacing:2px;text-shadow:0 0 15px rgba(220,180,50,.3);">AZHAR FAREED MULLA</div>
+        <div style="height:1px;background:linear-gradient(90deg,transparent,rgba(220,180,50,.4),transparent);margin:12px auto;width:60%;"></div>
+        <div style="display:flex;justify-content:center;gap:40px;flex-wrap:wrap;margin-top:10px;">
+            <div><span style="font-size:.6rem;letter-spacing:4px;color:#888;">USN</span><br>
+            <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">2SA25MC002</span></div>
+            <div style="width:1px;background:rgba(220,180,50,.2);"></div>
+            <div><span style="font-size:.6rem;letter-spacing:4px;color:#888;">PROJECT GUIDE</span><br>
+            <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">Dr. Nisha S Amin</span></div>
+        </div>
+    </div>''', unsafe_allow_html=True)
+    st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
+    hist = get_history(500)
+    total_class = len(hist) if not hist.empty else 0
+    m1,m2,m3,m4 = st.columns(4)
+    with m1: st.markdown(f'<div class="metric-card"><div class="metric-icon">🔬</div><div class="metric-value">{total_class}</div><div class="metric-label">Classifications</div></div>', unsafe_allow_html=True)
+    with m2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🤖</div><div class="metric-value">6</div><div class="metric-label">ML Models</div></div>', unsafe_allow_html=True)
+    with m3: st.markdown(f'<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">{len(df_raw):,}</div><div class="metric-label">Dataset Rows</div></div>' if data_loaded and df_raw is not None else '<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">0</div><div class="metric-label">Dataset Rows</div></div>', unsafe_allow_html=True)
+    with m4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🎯</div><div class="metric-value green-value">100%</div><div class="metric-label">Accuracy</div></div>', unsafe_allow_html=True)
 
-# ═══ UPLOAD & AUTO-TRAIN DATASET PIPELINE (1ST AFTER DASHBOARD) ═══
+
+    # ── Quick Launch to 3D Lab (no animation here — animation only in 3D Lab page) ──
+    st.markdown("""\u003cdiv style=\"background:linear-gradient(135deg,rgba(0,240,255,0.07),rgba(10,20,35,0.9));border:1px solid rgba(0,240,255,0.25);border-radius:14px;padding:18px 24px;margin:14px 0;text-align:center;\"\u003e
+        \u003cdiv style=\"color:#00F0FF;font-size:1.1rem;font-weight:700;letter-spacing:1px;\"\u003e🔬 3D E-Waste Hardware Lab\u003c/div\u003e
+        \u003cp style=\"color:#94A3B8;font-size:0.88rem;margin:6px 0 0 0;\"\u003eInteractive 3D teardown, cascade disassembly, all device types — Open 3D Lab to explore!\u003c/p\u003e
+    \u003c/div\u003e""", unsafe_allow_html=True)
+    if st.button("🔬 Open 3D Anatomy Lab", use_container_width=True, key="dash_quick_3d"):
+        st.session_state.current_page = "🔬 3D Disassembly Lab"; st.rerun()
+
+    st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
+
+    # ── QUICK START FOR ANY USER ──
+    st.markdown('<div class="section-header">⚡ QUICK START — WHAT WOULD YOU LIKE TO DO?</div>', unsafe_allow_html=True)
+    qc1, qc2, qc3 = st.columns(3)
+    with qc1:
+        st.markdown('''<div class="glass-card" style="text-align:center;padding:20px;height:100%;">
+            <div style="font-size:2.5rem;">📸</div>
+            <h4 style="color:#DC143C;">Identify an Item</h4>
+            <p style="color:#888;font-size:0.85rem;">Take or upload a photo of your electronic device to see what it is and what it is worth.</p>
+        </div>''', unsafe_allow_html=True)
+        if st.button("📸 Classify Image", use_container_width=True, key="dash_btn_img"):
+            st.session_state.current_page = "📸 AI Scan & Classify"
+            st.rerun()
+
+    with qc2:
+        st.markdown('''<div class="glass-card" style="text-align:center;padding:20px;height:100%;">
+            <div style="font-size:2.5rem;">🔬</div>
+            <h4 style="color:#DC143C;">Interactive 3D Lab</h4>
+            <p style="color:#888;font-size:0.85rem;">Inspect 3D exploded views of electronics, components, gold/copper content and safety.</p>
+        </div>''', unsafe_allow_html=True)
+        if st.button("🔬 Open 3D Lab", use_container_width=True, key="dash_btn_3d"):
+            st.session_state.current_page = "🔬 3D Disassembly Lab"
+            st.rerun()
+
+    with qc3:
+        st.markdown('''<div class="glass-card" style="text-align:center;padding:20px;height:100%;">
+            <div style="font-size:2.5rem;">💬</div>
+            <h4 style="color:#DC143C;">Ask AI Chatbot</h4>
+            <p style="color:#888;font-size:0.85rem;">Directly chat in WhatsApp style with Gemini AI for instant recycling and repair answers.</p>
+        </div>''', unsafe_allow_html=True)
+        if st.button("💬 Chat with AI", use_container_width=True, key="dash_btn_chat"):
+            st.session_state.current_page = "💬 AI Assistant"
+            st.rerun()
+
+    # ── ALL 6 MODELS WITH ACCURACY ──
+    st.markdown('<div class="section-header">🤖 OUR 6 TRAINED ML MODELS</div>', unsafe_allow_html=True)
+    md1,md2,md3 = st.columns(3)
+    for i, (name, info) in enumerate(ALL_MODELS.items()):
+        acc_color = "#00FF7F" if info["acc"] >= 100 else "#FFD700"
+        col = [md1,md2,md3][i % 3]
+        with col:
+            st.markdown(f'''<div class="metric-card" style="text-align:left;padding:18px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="color:#ccc;font-size:1rem;">{name}</strong>
+                </div>
+                <div style="margin:10px 0;background:rgba(255,255,255,.05);border-radius:8px;height:20px;overflow:hidden;">
+                    <div style="width:{info['acc']}%;height:100%;background:{acc_color};border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;">
+                        <span style="color:#000;font-weight:700;font-size:.75rem;">{info['acc']:.2f}%</span>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;">
+                    <span class="tag">{info['type']}</span>
+                    <span style="color:{acc_color};font-family:Orbitron;font-size:1.2rem;font-weight:700;">{info['acc']:.2f}%</span>
+                </div>
+            </div>''', unsafe_allow_html=True)
+
+    if data_loaded and df_raw is not None and 'device_type' in df_raw.columns:
+        try:
+            import plotly.express as px
+            st.markdown('<div class="section-header">📊 CATEGORY DISTRIBUTION</div>', unsafe_allow_html=True)
+            vc = df_raw['device_type'].value_counts().head(15)
+            fig = px.bar(x=vc.index, y=vc.values, labels={'x':'Category','y':'Count'})
+            fig.update_layout(**dark_layout(title='E-Waste Categories in Dataset', height=400))
+            fig.update_traces(marker_color=COLORS[:len(vc)])
+            st.plotly_chart(fig, use_container_width=True)
+        except: pass
+
+    if not hist.empty:
+        st.markdown('<div class="section-header">📋 RECENT ACTIVITY</div>', unsafe_allow_html=True)
+        st.dataframe(hist.head(10)[['timestamp','predicted_category','confidence','recovery_value','input_method']].rename(columns={'timestamp':'Time','predicted_category':'Category','confidence':'Confidence','recovery_value':'Value ($)','input_method':'Method'}), use_container_width=True, hide_index=True)
+
 elif page_id == "auto_dataset_pipeline":
-    if _AUTO_ML_PIPELINE_OK:
-        render_auto_dataset_pipeline()
-    else:
-        st.error("Auto Dataset Pipeline module not available.")
-        st.info("Module file: app/auto_ml_pipeline.py")
+    render_auto_dataset_pipeline()
 
 # ═══ IMAGE CLASSIFY ═══
 elif page_id == "image":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">📸 AI SCAN & CLASSIFY</h1>', unsafe_allow_html=True)
-    
-    if _DEVICE_ID_V2:
-        _img_tab1, _img_tab2 = st.tabs(["🔍 AI Device Identification", "📋 Manual Classification"])
-        with _img_tab1:
-            _render_device_id()
-        with _img_tab2:
-            st.markdown('<p style="text-align:center;color:#888;">Upload photo → Answer 4 questions → Get ML classification + recovery advice!</p>', unsafe_allow_html=True)
-            st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
-            model_key, model_label = model_selector()
-            uploaded = st.file_uploader("📷 Upload E-Waste Image", type=['jpg','jpeg','png','webp'])
-    else:
-        st.markdown('<p style="text-align:center;color:#888;">Upload photo → Answer 4 questions → Get AI classification + recovery advice!</p>', unsafe_allow_html=True)
-        st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
-        model_key, model_label = model_selector()
-        uploaded = st.file_uploader("📷 Upload E-Waste Image", type=['jpg','jpeg','png','webp'])
+    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">📸 SMART IMAGE CLASSIFIER</h1>', unsafe_allow_html=True)
+    st.markdown('<p style="text-align:center;color:#888;">Upload photo → Answer 4 questions → Get AI classification + recovery advice!</p>', unsafe_allow_html=True)
+    st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
+
+    model_key, model_label = model_selector()
+    uploaded = st.file_uploader("📷 Upload E-Waste Image", type=['jpg','jpeg','png','webp'])
 
     TYPE_MAP = {"📱 Phone/Smartphone":"Mobile Phones","💻 Laptop/Notebook":"Laptops","🖥️ Desktop/CPU":"Desktop Computers","📱 Tablet/iPad":"Tablets","🖥️ Monitor/Display":"Monitors/Displays","📺 Television/TV":"Televisions","🖨️ Printer/Scanner":"Printers","🔋 Battery":"Batteries","🔌 Circuit Board/PCB":"PCBs/Circuit Boards","🔌 Cable/Wire":"Cables & Wires","🏠 Small Appliance":"Small Appliances","🏠 Large Appliance":"Large Appliances","💡 Light/Bulb":"Lighting Equipment","🔊 Audio/Video Device":"Audio/Video Equipment","📡 Router/Modem":"Networking Equipment"}
     COND_MAP = {"🟢 Working/Good":8,"🟡 Partially Working":5,"🔴 Not Working/Broken":3,"⚫ Severely Damaged":1}
@@ -1986,12 +1801,12 @@ elif page_id == "image":
                     </div>""", unsafe_allow_html=True)
                     if st.button("🔬 Open 3D Lab for This Device", use_container_width=True, key="img_goto_3dlab"):
                         st.session_state["lab3d_preload_cat"] = final_cat
-                        st.session_state.current_page = "🏭 3D Disassembly Lab"; st.rerun()
+                        st.session_state.current_page = "🔬 3D E-Waste Lab"; st.rerun()
 
 
                     # ── NEAREST CERTIFIED RECOVERY CENTERS & DOORSTEP PICKUP ──
                     u_prof = st.session_state.get('user_profile', {})
-                    u_name = u_prof.get('name', 'User')
+                    u_name = u_prof.get('name', 'Azhar Mulla')
                     u_city = u_prof.get('city', 'Bengaluru')
                     u_country = u_prof.get('country', 'India')
                     u_addr = u_prof.get('address', 'Koramangala 4th Block')
@@ -3069,8 +2884,8 @@ elif page_id == "analyzer":
 **Enterprise Client:** {org_name}  
 **Audit Standard:** ISO 14001 • WEEE Directive 2012/19/EU • Basel Convention Technical Guidelines  
 **Audit Engine:** E-Waste AI Enterprise v7.5  
-**Lead Auditor / Engineer:** EcoReclaim AI Compliance Division  
-**Quality Assurance Director:** EcoReclaim Enterprise QA Team  
+**Lead Auditor / Engineer:** Azhar Fareed Mulla (USN: 2SA25MC002)  
+**Academic / Research Guide:** Dr. Nisha S Amin  
 **Date of Audit:** {datetime.now().strftime('%d %B %Y')}  
 
 ---
@@ -3214,19 +3029,6 @@ elif page_id == "lab3d":
                         st.caption("🤖 AI scanning in background… 3D loads instantly!")
 
         # ── GET CURRENT CATEGORY ─────────────────────────────────────────────
-        # ── Enhanced 3D Disassembly Lab ──
-        if '_THREE_D_LAB_AVAILABLE' in dir() and _THREE_D_LAB_AVAILABLE:
-            _lab3d_tab1, _lab3d_tab2 = st.tabs(["🔬 Enhanced 3D Disassembly Lab", "🎨 Classic Hologram Viewer"])
-            with _lab3d_tab1:
-                try:
-                    render_3d_lab()
-                except Exception as _e_lab:
-                    st.warning(f"Enhanced 3D Lab: {_e_lab}")
-            with _lab3d_tab2:
-                pass  # Classic viewer continues below
-        else:
-            pass  # No enhanced lab, classic viewer shown directly
-
         _cur_cat = st.session_state.get('lab3d_instant_cat', 'Mobile Phones')
         _cur_src = st.session_state.get('lab3d_instant_src', 'Default')
         _deep_specs = st.session_state.get('lab3d_deep_specs', {})
@@ -3390,8 +3192,6 @@ elif page_id == "lab3d":
             try:
                 viewer_html = generate_3d_viewer(deep_info, height=680)
                 import streamlit.components.v1 as stc
-
-
                 stc.html(viewer_html, height=780, scrolling=False)
             except Exception as e:
                 st.warning(f"3D viewer initializing... ({e})")
@@ -3508,7 +3308,7 @@ elif page_id == "centers":
     st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
 
     u_prof = st.session_state.get('user_profile', {})
-    u_name = u_prof.get('name', 'User')
+    u_name = u_prof.get('name', 'Azhar Mulla')
     u_phone = u_prof.get('phone', '+91 98765 43210')
     u_city = u_prof.get('city', 'Bengaluru')
     u_country = u_prof.get('country', 'India')
@@ -3710,8 +3510,8 @@ elif page_id == "about":
     st.markdown('''<div class="animated-line"></div>''', unsafe_allow_html=True)
     st.markdown('''<div style="background:rgba(220,20,60,0.04);border:1px solid rgba(220,20,60,0.15);border-radius:12px;padding:16px;text-align:center;margin-top:10px;">
         <p style="color:#555;font-size:.72rem;letter-spacing:2px;margin:0 0 6px 0;">ACADEMIC DEVELOPMENT ATTRIBUTION</p>
-        <span style="color:#888;font-size:.82rem;">Developed by <strong style="color:#ccc;">EcoReclaim Technologies</strong> Pvt. Ltd. — MCA Final Year</span><br>
-        <span style="color:#666;font-size:.75rem;">Enterprise AI Division <strong style="color:#aaa;">R&amp;D Team</strong> • Department of Computer Applications</span>
+        <span style="color:#888;font-size:.82rem;">Developed by <strong style="color:#ccc;">Azhar Fareed Mulla</strong> (USN: 2SA25MC002) — MCA Final Year</span><br>
+        <span style="color:#666;font-size:.75rem;">Under guidance of <strong style="color:#aaa;">Dr. Nisha S Amin</strong> • Department of Computer Applications</span>
     </div>''', unsafe_allow_html=True)
 
 
@@ -4989,205 +4789,9 @@ elif page_id == "ml_train":
                 st.download_button("DOWNLOAD REPORT (.md)", _report_text, "ml_report.md", "text/markdown", use_container_width=True)
 
 
-
-# ═══ MATERIAL INTELLIGENCE ═══
-elif page_id == "material_intel":
-    if '_INTELLIGENCE_ENGINE_AVAILABLE' in dir() and _INTELLIGENCE_ENGINE_AVAILABLE:
-        try:
-            render_material_intelligence()
-        except Exception as _e_mi:
-            st.error(f"Material Intelligence error: {_e_mi}")
-    else:
-        st.warning("Intelligence Engine not available.")
-
-# ═══ RECYCLING RECOMMENDATION ENGINE ═══
-elif page_id == "rec_engine":
-    if '_INTELLIGENCE_ENGINE_AVAILABLE' in dir() and _INTELLIGENCE_ENGINE_AVAILABLE:
-        try:
-            render_recycling_recommendations()
-        except Exception as _e_re:
-            st.error(f"Recycling Engine error: {_e_re}")
-    else:
-        st.warning("Intelligence Engine not available.")
-
-# ═══ RECYCLING ANALYTICS HUB ═══
-elif page_id == "analytics_hub":
-    if '_INTELLIGENCE_ENGINE_AVAILABLE' in dir() and _INTELLIGENCE_ENGINE_AVAILABLE:
-        try:
-            render_recycling_analytics()
-        except Exception as _e_ra:
-            st.error(f"Analytics error: {_e_ra}")
-    else:
-        st.warning("Intelligence Engine not available.")
-
-# ═══ REPORT GENERATOR ═══
-
-elif page_id == "digital_autopsy":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">🔬 AI DIGITAL AUTOPSY</h1>', unsafe_allow_html=True)
-    if _AUTOPSY_OK:
-        render_digital_autopsy()
-    else:
-        st.error("Digital Autopsy module not available.")
-        st.info("Module file: app/digital_autopsy.py")
-
-elif page_id == "video_graph":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f3ac VIDEO DISASSEMBLY GRAPH</h1>', unsafe_allow_html=True)
-    if _VIDEO_DISASSEMBLY_OK:
-        render_video_disassembly()
-    else:
-        st.error("Video Disassembly module not available.")
-        st.info("Module file: app/video_disassembly.py")
-
-
-elif page_id == "model_gen":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f3ed 3D MODEL GENERATOR</h1>', unsafe_allow_html=True)
-    if _MODEL_GEN_OK:
-        render_model_generator()
-    else:
-        st.error("3D Model Generator module not available.")
-        st.info("Module file: app/model_generator.py")
-
-
-elif page_id == "report_gen":
-    if '_INTELLIGENCE_ENGINE_AVAILABLE' in dir() and _INTELLIGENCE_ENGINE_AVAILABLE:
-        try:
-            render_report_generator()
-        except Exception as _e_rg:
-            st.error(f"Report Generator error: {_e_rg}")
-    else:
-        st.warning("Intelligence Engine not available.")
-
 # ═══════════════════════════════════════════
-
-elif page_id == "comp_detect":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f50d COMPONENT DETECTION AI</h1>', unsafe_allow_html=True)
-    if _COMP_DETECT_OK:
-        render_component_detection()
-    else:
-        st.error("Component Detection module not available.")
-        st.info("Module file: app/component_detection.py")
-
-elif page_id == "material_dna":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f9ec MATERIAL DNA INTELLIGENCE</h1>', unsafe_allow_html=True)
-    if _MATERIAL_DNA_OK:
-        render_material_dna()
-    else:
-        st.error("Material DNA Intelligence module not available.")
-        st.info("Module file: app/material_dna.py")
-
-
-
-elif page_id == "self_learning":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f9e0 SELF-LEARNING AI</h1>', unsafe_allow_html=True)
-    if _SELF_LEARNING_OK:
-        render_self_learning()
-    else:
-        st.error("Self-Learning AI module not available.")
-        st.info("Module file: app/self_learning.py")
-
-
-elif page_id == "recovery_opt":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U00002699 RECOVERY OPTIMIZATION AI</h1>', unsafe_allow_html=True)
-    if _RECOVERY_OPT_OK:
-        render_recovery_optimizer()
-    else:
-        st.error("Recovery Optimization module not available.")
-        st.info("Module file: app/recovery_optimizer.py")
-
-
-elif page_id == "facility_opt":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f3ed FACILITY OPTIMIZATION AI</h1>', unsafe_allow_html=True)
-    if _FACILITY_OPT_OK:
-        render_facility_optimizer()
-    else:
-        st.error("Facility Optimization module not available.")
-        st.info("Module file: app/facility_optimizer.py")
-
-
-elif page_id == "supply_chain":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f4e6 SUPPLY CHAIN TRACKER</h1>', unsafe_allow_html=True)
-    if _SUPPLY_CHAIN_OK:
-        render_supply_chain()
-    else:
-        st.error("Supply Chain module not available.")
-        st.info("Module file: app/supply_chain.py")
-
-
-elif page_id == "market_intel":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f4b0 MARKET INTELLIGENCE AI</h1>', unsafe_allow_html=True)
-    if _MARKET_INTEL_OK:
-        render_market_intelligence()
-    else:
-        st.error("Market Intelligence module not available.")
-        st.info("Module file: app/market_intelligence.py")
-
-
-elif page_id == "env_impact":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f30d ENVIRONMENTAL IMPACT AI</h1>', unsafe_allow_html=True)
-    if _ENV_IMPACT_OK:
-        render_environmental_impact()
-    else:
-        st.error("Environmental Impact module not available.")
-        st.info("Module file: app/environmental_impact.py")
-
-elif page_id == "cmd_center":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f3ed INDUSTRIAL COMMAND CENTER</h1>', unsafe_allow_html=True)
-    if _CMD_CENTER_OK:
-        render_command_center()
-    else:
-        st.error("Command Center module not available.")
-        st.info("Module file: app/command_center.py")
-
-elif page_id == "research_intel":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f52c RESEARCH INTELLIGENCE AI</h1>', unsafe_allow_html=True)
-    if _RESEARCH_INTEL_OK:
-        render_research_intelligence()
-    else:
-        st.error("Research Intelligence module not available.")
-        st.info("Module file: app/research_intelligence.py")
-
-elif page_id == "benchmark_lab":
-    st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">\U0001f9ea AI BENCHMARK LABORATORY</h1>', unsafe_allow_html=True)
-    if _BENCHMARK_LAB_OK:
-        render_benchmark_lab()
-    else:
-        st.error("Benchmark Lab module not available.")
-        st.info("Module file: app/benchmark_lab.py")
-elif page_id == "security_center":
-    st.markdown('<h1 style="text-align:center;">🔒 Security & System Health Center</h1>', unsafe_allow_html=True)
-    if _SECURITY_SYS_OK:
-        render_security_dashboard()
-    else:
-        st.error("Security System module not available.")
-        st.info("Module file: app/security_system.py")
-
-elif page_id == "ai_validation":
-    st.markdown('<h1 style="text-align:center;">🛡️ AI Validation & Trust Intelligence</h1>', unsafe_allow_html=True)
-    if _VALIDATION_OK:
-        render_validation_dashboard()
-    else:
-        st.error("Validation Engine module not available.")
-        st.info("Module file: app/validation_engine.py")
-
-elif page_id == "universal_upload":
-    if _UNIVERSAL_UPLOAD_OK:
-        render_universal_upload_hub()
-    else:
-        st.error("Universal Multi-Modal Upload Hub not available.")
-        st.info("Module file: app/universal_uploader.py")
-
-elif page_id == "feature_pipeline":
-    try:
-        from app.feature_pipeline import render_feature_harmonization_console
-        render_feature_harmonization_console()
-    except Exception as e:
-        st.error(f"Error loading Feature Harmonizer: {str(e)}")
-        st.info("Module file: app/feature_pipeline.py")
-
 # GLOBAL ENTERPRISE FOOTER
 # ═══════════════════════════════════════════
-
-
 st.markdown('<div class="animated-line" style="margin-top:40px;"></div>', unsafe_allow_html=True)
 st.markdown(f'''<div style="text-align:center;padding:16px 0 8px 0;opacity:0.6;">
     <div style="font-size:.62rem;letter-spacing:3px;color:#333;">POWERED BY</div>
