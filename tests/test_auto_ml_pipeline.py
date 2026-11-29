@@ -94,13 +94,73 @@ def test_auto_clean_and_classification_pipeline():
     assert "record_id" not in prep["feature_cols"]
 
     assert tr is not None
-    assert len(tr["leaderboard"]) == 7
+    assert len(tr["leaderboard"]) == 8
     assert tr["confusion_matrix"] is not None
     assert len(tr["cls_report_rows"]) >= 2
     assert len(tr["sample_predictions"]) > 0
 
     pred = predict_single_row(prep, tr["best_model"], prep["feature_defaults"])
     assert pred in prep["class_labels"]
+
+
+def test_upper_model_selection_and_motherboard_dataset():
+    from app.auto_ml_pipeline import _switch_active_model_view
+    rng = np.random.default_rng(99)
+    n = 90
+    ff = rng.choice(["ATX", "Micro-ATX", "Mini-ITX"], size=n)
+    layers = np.where(ff == "ATX", "8 layers", np.where(ff == "Micro-ATX", "6 layers", "4 layers"))
+    gold = np.where(ff == "ATX", rng.uniform(190, 240, n), np.where(ff == "Micro-ATX", rng.uniform(120, 160, n), rng.uniform(60, 100, n)))
+    df_mobo = pd.DataFrame({
+        "brand": rng.choice(["ASUS", "MSI", "Gigabyte"], size=n),
+        "socket": rng.choice(["LGA1700", "AM5", "AM4"], size=n),
+        "pcb_layers": layers,
+        "max_memory": [f"{int(x)} GB" for x in rng.choice([64, 128, 256], size=n)],
+        "gold_mg": gold,
+        "price": [f"${round(v, 2)}" for v in (gold * 1.1 + rng.uniform(10, 25, n))],
+        "form_factor": ff,
+    })
+
+    res_rf = run_end_to_end_pipeline(
+        df_mobo,
+        dataset_name="mobo_specs_test",
+        target_col="form_factor",
+        selected_model="Random Forest",
+        n_estimators=80,
+    )
+    assert res_rf["prep"]["task_type"] == "classification"
+    assert res_rf["train"]["selected_model_name"] == "Random Forest"
+    assert res_rf["train"]["best_metrics"]["Test Accuracy"] >= 0.90
+    assert pd.api.types.is_numeric_dtype(res_rf["df_clean"]["pcb_layers"])
+    assert pd.api.types.is_numeric_dtype(res_rf["df_clean"]["max_memory"])
+
+    # Switching active model view updates headline metrics cleanly
+    _switch_active_model_view(res_rf, "Extra Trees")
+    assert res_rf["train"]["selected_model_name"] == "Extra Trees"
+
+
+def test_pcb_and_motherboard_vision_cv_fallback():
+    from src.device_specs_engine import get_deep_device_specs
+    # Build synthetic green PCB circuit image with gold edge pins and dense grid traces (unnamed file)
+    arr = np.zeros((160, 220, 3), dtype=np.uint8)
+    arr[:, :] = [20, 115, 45]  # Emerald green FR-4 solder mask
+    # Trace grid & white/silver silkscreen & copper lines
+    arr[::8, :, :] = [180, 200, 190]
+    arr[:, ::10, :] = [15, 65, 30]
+    arr[40:100, 70:130] = [22, 22, 26]  # Dark BGA SoC / chipset package
+    arr[140:156, 20:200] = [225, 185, 45]  # Hard-gold PCIe edge fingers
+    buf = io.BytesIO()
+    Image.fromarray(arr).save(buf, format="PNG")
+
+    specs_anon = get_deep_device_specs(image_bytes=buf.getvalue(), filename="unknown_photo_99.png", api_key="")
+    assert specs_anon["category"] == "PCBs/Circuit Boards"
+    assert specs_anon["is_pcb_or_motherboard"] is True
+    assert specs_anon["metal_valuation"]["gold_mg"] >= 50.0
+    assert specs_anon["metal_valuation"]["total_usd"] > 5.0
+
+    specs_asus = get_deep_device_specs(image_bytes=buf.getvalue(), filename="asus_rog_b550_motherboard.jpg", api_key="")
+    assert specs_asus["brand"] == "ASUS"
+    assert "B550" in specs_asus["model"]
+    assert specs_asus["category"] == "PCBs/Circuit Boards"
 
 
 def test_regression_and_single_class_edge_cases():
@@ -116,7 +176,7 @@ def test_regression_and_single_class_edge_cases():
     res_reg = run_end_to_end_pipeline(df_reg, dataset_name="reg_test", target_col="estimated_value_usd")
     assert res_reg["prep"]["task_type"] == "regression"
     assert res_reg["train"] is not None
-    assert len(res_reg["train"]["leaderboard"]) == 7
+    assert len(res_reg["train"]["leaderboard"]) == 8
     assert res_reg["train"]["best_metrics"]["Test R²"] > 0.7
 
     pred_val = predict_single_row(res_reg["prep"], res_reg["train"]["best_model"], res_reg["prep"]["feature_defaults"])
@@ -146,12 +206,14 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     at.run()
     assert len(at.exception) == 0, str([e.message for e in at.exception])
 
-    # Verify Upload & Auto-Train Dataset is the 1st option after Dashboard ("🏠 Command Center")
+    # Verify Upload & Auto-Train Dataset is 1st after Dashboard & removed modules are absent
     nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
     assert nav_radio.options[0] == "🏠 Command Center"
     assert nav_radio.options[1] == "📤 Upload & Auto-Train Dataset"
-    assert "Digital Autopsy" not in " ".join(nav_radio.options)
-    assert "3D Disassembly Lab" not in " ".join(nav_radio.options)
+    opts_joined = " | ".join(nav_radio.options)
+    assert "ML Training Lab" not in opts_joined
+    assert "PCB / Board Scanner" not in opts_joined
+    assert "3D Disassembly Lab" not in opts_joined
 
     # Verify Dashboard shows original student identity & USN and has no 3D Lab buttons
     dash_html = "\n".join(m.value for m in at.markdown)
@@ -166,7 +228,16 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert len(at.exception) == 0, str([e.message for e in at.exception])
     assert at.session_state["current_page"] == "📤 Upload & Auto-Train Dataset"
 
-    # Trigger built-in dataset load & full automatic pipeline
+    # Switch upper Model Selector to Random Forest
+    model_sel = [s for s in at.selectbox if s.key == "auto_ds_model_selector"][0]
+    model_sel.set_value("Random Forest")
+
+    # Select Built-in E-Waste / PCB Dataset mode & trigger load + train
+    src_radio = [r for r in at.radio if r.key == "auto_ds_src_mode"][0]
+    src_radio.set_value("⚡ Built-in E-Waste / PCB Dataset")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
     load_btn = [b for b in at.button if b.key == "btn_auto_load_builtin"][0]
     load_btn.click()
     at.run()
@@ -175,7 +246,8 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert res1 is not None
     assert res1["clean_report"]["remaining_nulls"] == 0
     assert res1["train"] is not None
-    assert len(res1["train"]["leaderboard"]) == 7
+    assert len(res1["train"]["leaderboard"]) == 8
+    assert res1["train"]["selected_model_name"] == "Random Forest"
 
     # Switch dataset in the SAME continuous session (ensure no widget state collision)
     rng = np.random.default_rng(11)
@@ -192,3 +264,10 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert res2["dataset_name"] == "switched_reg_dataset"
     assert res2["prep"]["task_type"] == "regression"
     assert res2["train"] is not None
+
+    # Navigate to unified 📸 AI Scan & Classify (merged with PCB / Board Scanner)
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📸 AI Scan & Classify")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["current_page"] == "📸 AI Scan & Classify"
