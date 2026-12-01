@@ -5,6 +5,8 @@ and Sidebar/Dashboard integration in app/streamlit_app.py.
 
 import io
 import os
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(os.cpu_count() or 4))
+os.environ.setdefault("OMP_NUM_THREADS", str(min(4, os.cpu_count() or 4)))
 import sys
 import zipfile
 from types import SimpleNamespace
@@ -214,6 +216,11 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert "ML Training Lab" not in opts_joined
     assert "PCB / Board Scanner" not in opts_joined
     assert "3D Disassembly Lab" not in opts_joined
+    assert "Compliance Hub" not in opts_joined
+
+    scale_sel = [s for s in at.selectbox if s.key == "sb_dataset_scale_picker"][0]
+    assert "50,000 Records (50K)" in scale_sel.options
+    assert "1,00,000 Records (1 Lakh)" in scale_sel.options
 
     # Verify Dashboard shows original student identity & USN and has no 3D Lab buttons
     dash_html = "\n".join(m.value for m in at.markdown)
@@ -271,3 +278,220 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     at.run()
     assert len(at.exception) == 0, str([e.message for e in at.exception])
     assert at.session_state["current_page"] == "📸 AI Scan & Classify"
+
+    # Navigate to ℹ️ About -> test Compliance Hub + Complaint Submission
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("ℹ️ About")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    about_opt = [r for r in at.radio if r.key == "about_section_opt"][0]
+    about_opt.set_value("📜 Compliance Hub (Regulations, Hazards & Certificates)")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    gen_cert_btn = [b for b in at.button if b.key == "btn_gen_comp"][0]
+    gen_cert_btn.click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    about_opt = [r for r in at.radio if r.key == "about_section_opt"][0]
+    about_opt.set_value("📝 Submit Complaint / Grievance")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    name_inp = [t for t in at.text_input if t.key == "cmp_name"][0]
+    name_inp.set_value("Azhar Test")
+    desc_inp = [t for t in at.text_area if t.key == "cmp_desc"][0]
+    desc_inp.set_value("Test complaint for delayed battery pickup in sector 4.")
+    sub_cmp_btn = [b for b in at.button if b.key == "btn_submit_complaint"][0]
+    sub_cmp_btn.click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert len(at.session_state["session_complaints"]) >= 1
+
+    # Navigate to 📋 My Activity and verify all recent actions are tracked
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📋 My Activity")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    feed_mods = [r["module"] for r in at.session_state["session_activity_feed"]]
+    assert "Upload & Auto-Train Dataset" in feed_mods
+    assert "About · Compliance Hub" in feed_mods
+    assert "About · Complaints" in feed_mods
+
+
+def test_50k_and_1_lakh_dataset_scaling():
+    from app.auto_ml_pipeline import load_builtin_dataset_by_key
+    df50 = load_builtin_dataset_by_key("Enterprise Inventory — 50,000 Records (Expanded)")
+    assert len(df50) == 50000
+    df100 = load_builtin_dataset_by_key("Enterprise Inventory — 1,00,000 (1 Lakh) Records")
+    assert len(df100) == 100000
+
+
+def test_ai_scan_half_page_smart_analyzer_merge():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=45)
+    at.run()
+    assert len(at.exception) == 0
+
+    guest_btns = [b for b in at.button if b.key == "btn_guest_main"]
+    if guest_btns:
+        guest_btns[0].click()
+        at.run()
+
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    opts_joined = "|".join(nav_radio.options)
+    assert "Smart Analyzer" not in opts_joined
+    assert "Compliance Hub" not in opts_joined
+    assert "3D E-Waste" not in opts_joined
+
+    nav_radio.set_value("📸 AI Scan & Classify")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    btn_smart = [b for b in at.button if b.key == "btn_half_smart_analyzer"]
+    btn_scan = [b for b in at.button if b.key == "btn_half_ai_scanner"]
+    assert len(btn_smart) == 1 and len(btn_scan) == 1
+
+    # Switch to Smart Analyzer in half-page mode
+    btn_smart[0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["ai_scan_mode"] == "analyzer"
+
+    # Trigger manual spectrometry inside merged Smart Analyzer
+    spec_btn = [b for b in at.button if b.key == "btn_run_spec_manual"]
+    assert len(spec_btn) == 1
+    spec_btn[0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # Switch back to Photo & Video AI Scanner cleanly
+    [b for b in at.button if b.key == "btn_half_ai_scanner"][0].click()
+    at.run()
+    assert len(at.exception) == 0
+    assert at.session_state["ai_scan_mode"] == "scanner"
+
+
+def test_video_scan_keyframe_and_specs_extraction(tmp_path):
+    import cv2
+    import numpy as np
+    from src.device_specs_engine import extract_video_keyframes, get_deep_device_specs
+
+    vid_path = tmp_path / "asus_motherboard_scan.mp4"
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    writer = cv2.VideoWriter(str(vid_path), fourcc, 10.0, (320, 240))
+    for i in range(12):
+        frame = np.full((240, 320, 3), (30, 120, 20), dtype=np.uint8)  # BGR dark PCB green
+        cv2.rectangle(frame, (40 + i, 40), (140 + i, 120), (30, 30, 30), -1)  # BGA IC
+        cv2.rectangle(frame, (170, 50), (260, 75), (0, 200, 220), -1)  # Gold contacts
+        writer.write(frame)
+    writer.release()
+
+    vid_bytes = vid_path.read_bytes()
+    assert len(vid_bytes) > 500
+
+    meta = extract_video_keyframes(vid_bytes, filename="asus_motherboard_scan.mp4", max_frames=4)
+    assert meta["best_frame_bytes"] is not None
+    assert len(meta["keyframes"]) >= 1
+    assert meta["frame_count"] >= 8
+    assert meta["duration_s"] > 0
+
+    specs = get_deep_device_specs(meta["best_frame_bytes"], filename="asus_motherboard_scan.mp4", api_key="")
+    assert specs["estimated_weight_kg"] > 0
+    assert specs["estimated_weight_g"] > 0
+    assert "ASUS" in specs["brand"] or len(specs["brand"]) > 1
+    assert isinstance(specs.get("components"), list) and len(specs["components"]) >= 3
+    assert specs["scrap_value_usd"] > 0
+
+
+def test_enterprise_powerful_database_and_vault_tables():
+    import sqlite3
+    from pathlib import Path
+
+    db_path = Path("data/ewaste_enterprise.db")
+    assert db_path.exists()
+    conn = sqlite3.connect(str(db_path))
+    tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+
+    expected_tables = {
+        "ewaste_inventory", "processing_logs", "pcb_components_db", "motherboard_hardware_catalog",
+        "compliance_standards", "hazardous_materials", "material_prices", "recycling_centers",
+        "saved_scans", "saved_ml_models", "saved_intakes", "saved_pickups",
+        "saved_certificates", "saved_roi_forecasts", "complaints", "user_activity_log",
+    }
+    assert expected_tables.issubset(tbls), f"Missing tables: {expected_tables - tbls}"
+    assert conn.execute("SELECT COUNT(*) FROM ewaste_inventory").fetchone()[0] == 50000
+    assert conn.execute("SELECT COUNT(*) FROM processing_logs").fetchone()[0] >= 5000
+    assert conn.execute("SELECT COUNT(*) FROM pcb_components_db").fetchone()[0] == 1500
+    assert conn.execute("SELECT COUNT(*) FROM motherboard_hardware_catalog").fetchone()[0] >= 10
+    conn.close()
+
+
+def test_all_db_modules_and_persistent_vault_writes():
+    import sqlite3
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=45)
+    at.run()
+    assert len(at.exception) == 0
+
+    guest_btns = [b for b in at.button if b.key == "btn_guest_main"]
+    if guest_btns:
+        guest_btns[0].click()
+        at.run()
+
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+
+    # 1. Recovery Advisor (verifies processing_status & kpi_metrics CO2 query)
+    nav_radio.set_value("♻️ Recovery Advisor")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # 2. Enterprise Dataset & SQL Terminal (verifies 50K / 1L + material_prices SQL preset)
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📂 Enterprise Dataset")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    run_sql_btn = [b for b in at.button if b.key == "btn_run_sql"][0]
+    run_sql_btn.click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # 3. Device Intake persistent DB write
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📥 Device Intake")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    [t for t in at.text_input if t.key == "di_brand"][0].set_value("PytestCleanOEM")
+    [b for b in at.button if b.key == "btn_di_register"][0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # 4. ROI Forecaster persistent DB write
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("💹 ROI Forecaster")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    [b for b in at.button if b.key == "btn_save_roi_db"][0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # 5. Recycling Centers doorstep pickup page & persistent vault viewer
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📍 Recycling Centers")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📋 My Activity")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # Verify saved_intakes & saved_roi_forecasts actually persisted into ewaste_enterprise.db
+    conn = sqlite3.connect("data/ewaste_enterprise.db")
+    intake_cnt = conn.execute("SELECT COUNT(*) FROM saved_intakes WHERE brand='PytestCleanOEM'").fetchone()[0]
+    roi_cnt = conn.execute("SELECT COUNT(*) FROM saved_roi_forecasts").fetchone()[0]
+    conn.close()
+    assert intake_cnt >= 1
+    assert roi_cnt >= 1

@@ -15,6 +15,8 @@ from __future__ import annotations
 import io
 import json
 import os
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(os.cpu_count() or 4))
+os.environ.setdefault("OMP_NUM_THREADS", str(min(4, os.cpu_count() or 4)))
 import pathlib
 import pickle
 import re
@@ -87,7 +89,11 @@ _ENTERPRISE_DB_PATH = _DATA_DIR / "ewaste_enterprise.db"
 
 BUILTIN_DATASETS: Dict[str, str] = {
     "Toxicity Classification (2,500 rows)": "ewaste_classification_data.csv",
-    "E-Waste Inventory (4,200 rows)": "ewaste_dataset_4000.csv",
+    "Enterprise Inventory — 50,000 Records (Expanded)": "__SCALE_INV_50K__",
+    "Enterprise Inventory — 1,00,000 (1 Lakh) Records": "__SCALE_INV_100K__",
+    "Raw E-Waste ML Dataset — 50,000 Records": "raw/e_waste_data_50k.csv",
+    "Mega E-Waste ML Dataset — 1,00,000 (1 Lakh) Records": "__SCALE_RAW_100K__",
+    "E-Waste Inventory Base (4,200 rows)": "ewaste_dataset_4000.csv",
     "PCB Components (1,500 rows)": "pcb_component_dataset.csv",
     "Image Features + Classification (3,000 rows)": "ewaste_image_features.csv",
     "Recycling Analytics (2,000 rows)": "ewaste_recycling_analytics.csv",
@@ -96,6 +102,44 @@ BUILTIN_DATASETS: Dict[str, str] = {
     "Image Metadata Classification (2,000 rows)": "ewaste_image_dataset.csv",
     "Global Recycling Centers (500 rows)": "global_recycling_centers.csv",
 }
+
+
+def scale_dataframe_to_target(df: pd.DataFrame, target_rows: int, seed: int = 2026) -> pd.DataFrame:
+    """Deterministically scale an authentic base e-waste dataframe up to 50,000 or 1,00,000 rows."""
+    if df is None or df.empty or len(df) >= target_rows:
+        return df.head(target_rows).copy() if (df is not None and not df.empty) else df
+    rng = np.random.default_rng(seed)
+    n_base = len(df)
+    idx = np.concatenate([np.arange(n_base), rng.integers(0, n_base, size=target_rows - n_base)])
+    out = df.iloc[idx].reset_index(drop=True)
+    if target_rows > n_base:
+        # Perturb numeric columns slightly (~3%) on synthetic extension rows while preserving exact schema
+        ext_slice = slice(n_base, target_rows)
+        for col in out.select_dtypes(include=[np.number]).columns:
+            if any(k in col.lower() for k in ("year", "is_", "present")):
+                continue
+            vals = out.loc[ext_slice, col].to_numpy(dtype=float, copy=True)
+            jitter = rng.normal(1.0, 0.03, size=len(vals))
+            vals = np.where(np.isnan(vals), vals, vals * jitter)
+            if pd.api.types.is_integer_dtype(df[col]):
+                out.loc[ext_slice, col] = np.round(vals).astype(df[col].dtype)
+            else:
+                out.loc[ext_slice, col] = np.round(vals, 4)
+        if "uid" in out.columns:
+            out["uid"] = [f"EW{100001 + i}" for i in range(len(out))]
+    return out
+
+
+def load_builtin_dataset_by_key(label: str) -> pd.DataFrame:
+    """Load built-in or scaled (50k / 1 Lakh) e-waste dataset cleanly."""
+    spec = BUILTIN_DATASETS[label]
+    if spec == "__SCALE_INV_50K__":
+        return scale_dataframe_to_target(pd.read_csv(_DATA_DIR / "ewaste_dataset_4000.csv"), 50000, seed=50000)
+    if spec == "__SCALE_INV_100K__":
+        return scale_dataframe_to_target(pd.read_csv(_DATA_DIR / "ewaste_dataset_4000.csv"), 100000, seed=100000)
+    if spec == "__SCALE_RAW_100K__":
+        return scale_dataframe_to_target(pd.read_csv(_DATA_DIR / "raw" / "e_waste_data_50k.csv"), 100000, seed=100001)
+    return pd.read_csv(_DATA_DIR / spec)
 
 SELECTABLE_MODELS: List[str] = [
     "Auto-Select Best (All 8 Models)",
@@ -846,9 +890,11 @@ def auto_train_models(
             progress_cb(idx, len(suite), m_name)
         t0 = time.perf_counter()
         try:
-            # Cap SVM training samples at 2500 rows for snappy cloud UI latency
+            # Cap quadratic/sequential models cleanly when training 50k–100k row datasets
             if "Support Vector" in m_name and len(X_train) > 2500:
                 model.fit(X_train[:2500], y_train[:2500])
+            elif ("Gradient Boosting" == m_name or "K-Nearest" in m_name) and len(X_train) > 8000:
+                model.fit(X_train[:8000], y_train[:8000])
             else:
                 model.fit(X_train, y_train)
             y_val_pred = model.predict(X_val)
@@ -1160,7 +1206,7 @@ def _render_hardware_domain_insights(df_clean: pd.DataFrame) -> None:
         st.info("🖥️ **Hardware / Motherboard & PCB Dataset Intelligence:** " + " · ".join(parts))
 
 
-def render_auto_dataset_pipeline() -> None:
+def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     """Render unified Upload & Auto-Train Dataset + merged ML Training Lab page."""
     if st is None:
         return
@@ -1252,15 +1298,14 @@ def render_auto_dataset_pipeline() -> None:
         with b2:
             st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
             if st.button("⚡ Load Built-in Dataset & Auto-Train", use_container_width=True, type="primary", key="btn_auto_load_builtin"):
-                csv_path = _DATA_DIR / BUILTIN_DATASETS[sel_builtin]
-                if csv_path.exists():
-                    df_b = pd.read_csv(csv_path)
+                try:
+                    df_b = load_builtin_dataset_by_key(sel_builtin)
                     _bump_dataset_gen()
                     st.session_state["auto_ds_raw"] = df_b
-                    st.session_state["auto_ds_name"] = csv_path.stem
+                    st.session_state["auto_ds_name"] = sel_builtin.split("(")[0].strip().lower().replace(" ", "_").replace("—", "")
                     st.session_state.pop("auto_ds_upload_sig", None)
-                else:
-                    st.error(f"Dataset file not found: {csv_path}")
+                except Exception as bx:
+                    st.error(f"Dataset could not be loaded: {bx}")
 
     else:
         db_tables: List[str] = []
@@ -1357,6 +1402,24 @@ def render_auto_dataset_pipeline() -> None:
             )
             st.session_state["auto_ds_result"] = result
             st.session_state["auto_ds_last_sig"] = train_sig
+            if activity_cb is not None:
+                try:
+                    _tr_r = result.get("train")
+                    _m_lbl = _tr_r.get("selected_model_name", "Cleaning Only") if _tr_r else "Cleaning Only"
+                    _bm_r = _tr_r.get("best_metrics", {}) if _tr_r else {}
+                    _score_s = (
+                        f"Acc: {_bm_r['Test Accuracy']*100:.2f}%"
+                        if "Test Accuracy" in _bm_r
+                        else (f"R²: {_bm_r['Test R²']:.4f}" if "Test R²" in _bm_r else "Cleaned")
+                    )
+                    activity_cb(
+                        module="Upload & Auto-Train Dataset",
+                        action="Auto-Trained Dataset",
+                        category=ds_name,
+                        summary=f"{result['clean_report']['clean_rows']:,} rows | {_m_lbl} ({_score_s})",
+                    )
+                except Exception:
+                    pass
         except Exception as exc:
             st.error(f"Automatic pipeline encountered an error: {exc}")
             return

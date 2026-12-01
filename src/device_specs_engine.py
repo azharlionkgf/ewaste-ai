@@ -1000,74 +1000,223 @@ def _apply_spot_valuation(specs: Dict[str, Any]) -> Dict[str, Any]:
     return specs
 
 
+_CATEGORY_DEFAULT_WEIGHTS_G: Dict[str, float] = {
+    "Mobile Phones": 189.0,
+    "Laptops": 1650.0,
+    "Desktop Computers": 7800.0,
+    "Tablets": 480.0,
+    "Monitors/Displays": 4800.0,
+    "Televisions": 14000.0,
+    "Printers": 6800.0,
+    "Batteries": 300.0,
+    "PCBs/Circuit Boards": 680.0,
+    "Cables & Wires": 450.0,
+    "Small Appliances": 3000.0,
+    "Large Appliances": 45000.0,
+    "Lighting Equipment": 140.0,
+    "Audio/Video Equipment": 3600.0,
+    "Networking Equipment": 650.0,
+}
+
+_MODEL_WEIGHTS_G: Dict[str, float] = {
+    "realme_11_pro": 189.0,
+    "apple_iphone_15_pro": 187.0,
+    "samsung_s24_ultra": 232.0,
+    "thinkpad_x1_carbon": 1120.0,
+    "desktop_atx_motherboard": 720.0,
+    "asus_rog_strix_b550_f": 920.0,
+    "msi_mag_z790_tomahawk": 1080.0,
+    "gpu_graphics_card_pcb": 640.0,
+    "ram_ddr_memory_module": 28.0,
+}
+
+
 def _refine_general_category_from_clues(base_specs: Dict[str, Any], filename: str, cv: Dict[str, Any]) -> Dict[str, Any]:
-    """Refine offline category/metals when non-PCB filenames or visual clues indicate another E-Waste category."""
+    """Refine offline category/metals/components/weight when filenames or visual clues indicate another E-Waste category."""
     fname = (filename or "").lower()
     if any(k in fname for k in ["battery", "lipo", "li-ion", "liion", "18650", "powerbank"]):
         base_specs.update({
             "category": "Batteries", "is_pcb_or_motherboard": False, "pcb_subtype": "N/A",
             "brand": "Generic / Li-Ion OEM", "model": "Rechargeable Lithium-Ion Battery Pack",
-            "battery": "Li-Ion / Li-Po High-Density Chemistry",
-            "precious_metals": {"Gold (Au)": "1.0 mg", "Silver (Ag)": "15.0 mg", "Copper (Cu)": "12.0 g", "Palladium (Pd)": "0.5 mg"},
+            "battery": "Li-Ion / Li-Po High-Density Chemistry (3.7V–14.8V)",
+            "estimated_weight_g": 300.0,
+            "precious_metals": {"Gold (Au)": "1.0 mg", "Silver (Ag)": "15.0 mg", "Copper (Cu)": "18.0 g", "Palladium (Pd)": "0.5 mg"},
             "primary_hazard": "Lithium Electrolyte / Thermal Runaway Fire Hazard",
+            "components": [
+                {"name": "Lithium Cobalt/NMC Cathode Active Material", "material": "LiCoO2 / NMC Metal Oxide", "specs": "High-Energy Cathode Foil", "weight_pct": 38.0, "hazardous": True, "recyclable": True, "value_usd": 2.40},
+                {"name": "Copper Anode Current Collector & Graphite", "material": "Pure Copper Foil + Carbon Anode", "specs": "Negative Electrode Collector", "weight_pct": 28.0, "hazardous": False, "recyclable": True, "value_usd": 1.10},
+                {"name": "Aluminum Cathode Foil & Exterior Shell", "material": "1060 Aluminum + Polymer Laminate", "specs": "Cell Casing / Thermal Enclosure", "weight_pct": 18.0, "hazardous": False, "recyclable": True, "value_usd": 0.45},
+                {"name": "BMS Protection Circuit Board (PCM)", "material": "FR-4 Micro PCB + MOSFET Protection IC", "specs": "Overcharge / Overcurrent Cutoff", "weight_pct": 6.0, "hazardous": False, "recyclable": True, "value_usd": 0.55},
+                {"name": "Organic Carbonate Electrolyte & Separator", "material": "LiPF6 Solvent + Microporous Polyolefin", "specs": "Ion Transport Medium", "weight_pct": 10.0, "hazardous": True, "recyclable": False, "value_usd": 0.0},
+            ],
         })
     elif any(k in fname for k in ["router", "modem", "switch", "cisco", "tp-link", "tplink", "netgear"]):
         base_specs.update({
             "category": "Networking Equipment", "is_pcb_or_motherboard": False, "pcb_subtype": "Router Mainboard",
             "brand": "TP-Link / Cisco / Netgear Class", "model": "Wireless Router / Network Gateway",
+            "estimated_weight_g": 650.0,
             "precious_metals": {"Gold (Au)": "35.0 mg", "Silver (Ag)": "260.0 mg", "Copper (Cu)": "45.0 g", "Palladium (Pd)": "12.0 mg"},
             "primary_hazard": "Brominated Flame Retardants (PCB) & Lead-Tin Legacy Solder",
+            "components": [
+                {"name": "RF Router Mainboard & Network SoC", "material": "4-Layer FR-4 PCB + RF Front-End Shields", "specs": "Broadcom/Qualcomm SoC + Flash + RAM", "weight_pct": 28.0, "hazardous": True, "recyclable": True, "value_usd": 3.80},
+                {"name": "Gigabit Ethernet Transformer & RJ45 Ports", "material": "Copper MagJack Windings + Gold Contacts", "specs": "4–8× LAN/WAN Ports", "weight_pct": 14.0, "hazardous": False, "recyclable": True, "value_usd": 1.20},
+                {"name": "Aluminum Internal RF & SoC Heatsinks", "material": "Anodized 6063 Aluminum", "specs": "Thermal Plate", "weight_pct": 18.0, "hazardous": False, "recyclable": True, "value_usd": 0.45},
+                {"name": "ABS / Polycarbonate Flame-Retardant Housing & Antennas", "material": "ABS Polymer + Copper Coax Dipoles", "specs": "External Chassis + Wi-Fi Antennas", "weight_pct": 40.0, "hazardous": False, "recyclable": True, "value_usd": 0.35},
+            ],
         })
     elif any(k in fname for k in ["cable", "wire", "hdmi", "usb", "charger", "adapter"]):
         base_specs.update({
             "category": "Cables & Wires", "is_pcb_or_motherboard": False, "pcb_subtype": "N/A",
             "brand": "Universal Insulated Harness", "model": "Copper Power / Data Cable Assembly",
+            "estimated_weight_g": 450.0,
             "precious_metals": {"Gold (Au)": "4.0 mg", "Silver (Ag)": "12.0 mg", "Copper (Cu)": "140.0 g", "Palladium (Pd)": "0.5 mg"},
             "primary_hazard": "PVC Phthalate Insulation (Avoid Open Burning)",
+            "components": [
+                {"name": "Multi-Strand Oxygen-Free Copper Conductors", "material": "Pure Bare Copper Strands", "specs": "Primary Power / Signal Core", "weight_pct": 56.0, "hazardous": False, "recyclable": True, "value_usd": 1.60},
+                {"name": "EMI Braided Foil & Drain Shielding", "material": "Tinned Copper / Aluminum Mylar", "specs": "Noise Rejection Shield", "weight_pct": 9.0, "hazardous": False, "recyclable": True, "value_usd": 0.20},
+                {"name": "Gold-Plated Connector Heads (USB/HDMI)", "material": "Brass Pins with Hard-Gold Flash", "specs": "Terminal Connectors", "weight_pct": 5.0, "hazardous": False, "recyclable": True, "value_usd": 0.40},
+                {"name": "PVC / TPE Outer Insulating Jacket", "material": "Polyvinyl Chloride / Thermoplastic", "specs": "Granulated for Non-Burn Recovery", "weight_pct": 30.0, "hazardous": True, "recyclable": True, "value_usd": 0.10},
+            ],
         })
     elif any(k in fname for k in ["monitor", "display", "lcd", "oled", "screen"]):
         base_specs.update({
             "category": "Monitors/Displays", "is_pcb_or_motherboard": False, "pcb_subtype": "T-Con & Power Board",
             "brand": "LG / Dell / Samsung Display Class", "model": "LED/LCD Flat Panel Display Unit",
+            "estimated_weight_g": 4800.0,
             "precious_metals": {"Gold (Au)": "28.0 mg", "Silver (Ag)": "310.0 mg", "Copper (Cu)": "55.0 g", "Palladium (Pd)": "9.0 mg"},
             "primary_hazard": "CCFL Mercury Backlight (Legacy) & High-Voltage PSU Capacitors",
+            "components": [
+                {"name": "LCD/LED Glass Panel & ITO Polarizer Layers", "material": "Aluminosilicate Glass + Indium Tin Oxide", "specs": "Primary Display Matrix", "weight_pct": 34.0, "hazardous": True, "recyclable": True, "value_usd": 2.80},
+                {"name": "Scalar Video Board, T-Con & PSU Board", "material": "FR-4 PCB + Transformer Coils + Caps", "specs": "HDMI/DP Scalar & Backlight Driver", "weight_pct": 14.0, "hazardous": False, "recyclable": True, "value_usd": 3.50},
+                {"name": "Steel Structural Frame & VESA Stand", "material": "Galvanized Steel + Aluminum Trim", "specs": "Mechanical Stand & Chassis", "weight_pct": 24.0, "hazardous": False, "recyclable": True, "value_usd": 0.90},
+                {"name": "ABS Rear Housing & Optical Diffuser Sheets", "material": "ABS / PMMA Optical Acrylic", "specs": "Backlight Guide & Cover", "weight_pct": 28.0, "hazardous": False, "recyclable": True, "value_usd": 0.40},
+            ],
         })
     elif any(k in fname for k in ["printer", "scanner", "epson", "canon", "brother"]):
         base_specs.update({
             "category": "Printers", "is_pcb_or_motherboard": False, "pcb_subtype": "Printer Controller Board",
             "brand": "HP / Canon / Epson Class", "model": "Multifunction Inkjet/Laser Printer",
+            "estimated_weight_g": 6800.0,
             "precious_metals": {"Gold (Au)": "18.0 mg", "Silver (Ag)": "160.0 mg", "Copper (Cu)": "48.0 g", "Palladium (Pd)": "6.0 mg"},
             "primary_hazard": "Fine Carbon Toner Particulates & Residual Ink Solvents",
+            "components": [
+                {"name": "Stepper Motors & Copper Coil Windings (2–4×)", "material": "Pure Copper Stator + Silicon Steel", "specs": "Paper Feed & Carriage Drive", "weight_pct": 18.0, "hazardous": False, "recyclable": True, "value_usd": 2.40},
+                {"name": "Formatter Logic PCB & Power Supply Board", "material": "FR-4 PCB + ARM Controller SoC", "specs": "USB/Wi-Fi Controller & SMPS", "weight_pct": 10.0, "hazardous": False, "recyclable": True, "value_usd": 2.10},
+                {"name": "Galvanized Steel Chassis Rods & Rollers", "material": "Stainless/Carbon Steel + Rubber", "specs": "Carriage Rails & Fuser Assembly", "weight_pct": 22.0, "hazardous": False, "recyclable": True, "value_usd": 0.85},
+                {"name": "ABS Casing & Ink/Toner Cartridge Bay", "material": "HIPS/ABS Polymer", "specs": "Removable Toner Unit Before Shred", "weight_pct": 50.0, "hazardous": True, "recyclable": True, "value_usd": 0.50},
+            ],
         })
     elif any(k in fname for k in ["tablet", "ipad", "tab"]):
         base_specs.update({
             "category": "Tablets", "is_pcb_or_motherboard": False, "pcb_subtype": "Tablet Logic Board",
             "brand": "Apple / Samsung Tablet Class", "model": "10–11 inch Touchscreen Tablet",
+            "estimated_weight_g": 480.0,
             "precious_metals": {"Gold (Au)": "24.0 mg", "Silver (Ag)": "220.0 mg", "Copper (Cu)": "14.0 g", "Palladium (Pd)": "8.0 mg"},
             "primary_hazard": "Bonded Li-Polymer Battery Under Glued Display",
+            "components": [
+                {"name": "CNC Aluminum Unibody Frame", "material": "Recycled 6000-Series Aluminum", "specs": "Structural Enclosure", "weight_pct": 30.0, "hazardous": False, "recyclable": True, "value_usd": 1.60},
+                {"name": "Large Li-Polymer Twin-Cell Battery (~7500 mAh)", "material": "LiCoO2 + Graphite Anode", "specs": "Bonded to Rear Frame", "weight_pct": 34.0, "hazardous": True, "recyclable": True, "value_usd": 2.40},
+                {"name": "IPS/OLED Touchscreen & Digitizer Glass", "material": "Aluminosilicate Glass + ITO", "specs": "10–11 inch Display Stack", "weight_pct": 26.0, "hazardous": False, "recyclable": True, "value_usd": 4.20},
+                {"name": "Compact Logic Board & Cameras", "material": "HDI FR-4 PCB + SoC + Flash", "specs": "Main Compute Board", "weight_pct": 10.0, "hazardous": False, "recyclable": True, "value_usd": 3.50},
+            ],
         })
     elif not cv.get("is_pcb_likely") and cv.get("copper_ratio", 0) > 0.25 and cv.get("green_pcb_ratio", 0) < 0.05:
         base_specs.update({
             "category": "Cables & Wires", "is_pcb_or_motherboard": False, "pcb_subtype": "N/A",
             "brand": "Copper Winding / Harness", "model": "Insulated Copper Conductors / Coil",
+            "estimated_weight_g": 450.0,
             "precious_metals": {"Gold (Au)": "2.0 mg", "Silver (Ag)": "10.0 mg", "Copper (Cu)": "160.0 g", "Palladium (Pd)": "0.2 mg"},
             "primary_hazard": "PVC Insulation Smoke Hazard if Burned",
         })
     return base_specs
 
 
+def extract_video_keyframes(video_bytes: bytes, filename: str = "ewaste_video.mp4", max_frames: int = 4) -> Dict[str, Any]:
+    """
+    Extract evenly-spaced sharpest keyframes & video metadata from uploaded E-Waste / PCB video bytes.
+    Returns best_frame_bytes (PNG), keyframe_thumbnails (list of PNG bytes), duration_s, fps, resolution.
+    """
+    result: Dict[str, Any] = {
+        "best_frame_bytes": None,
+        "keyframes": [],
+        "duration_s": 0.0,
+        "fps": 0.0,
+        "frame_count": 0,
+        "resolution": "Unknown",
+    }
+    if not video_bytes:
+        return result
+    import tempfile
+    ext = os.path.splitext(filename or "video.mp4")[1] or ".mp4"
+    tmp_path = None
+    try:
+        import cv2
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tf:
+            tf.write(video_bytes)
+            tmp_path = tf.name
+        cap = cv2.VideoCapture(tmp_path)
+        if not cap.isOpened():
+            return result
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0)
+        w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+        h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        result["frame_count"] = total_frames
+        result["fps"] = round(fps, 1)
+        result["duration_s"] = round(total_frames / max(fps, 1.0), 2) if total_frames > 0 else 0.0
+        result["resolution"] = f"{w}×{h}" if (w and h) else "Unknown"
+
+        sample_indices = (
+            sorted({int(i * (total_frames - 1) / max(1, max_frames - 1)) for i in range(max_frames)})
+            if total_frames >= 2
+            else [0]
+        )
+        best_score = -1.0
+        best_png = None
+        thumbs: List[bytes] = []
+        for idx in sample_indices:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                continue
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+            ok_enc, enc_buf = cv2.imencode(".png", frame)
+            if ok_enc:
+                png_b = enc_buf.tobytes()
+                thumbs.append(png_b)
+                if sharpness >= best_score:
+                    best_score = sharpness
+                    best_png = png_b
+        cap.release()
+        result["best_frame_bytes"] = best_png or (thumbs[0] if thumbs else None)
+        result["keyframes"] = thumbs
+    except Exception as ex:
+        logger.debug(f"Video keyframe extraction error: {ex}")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
+    return result
+
+
 def get_deep_device_specs(image_bytes: Optional[bytes] = None, filename: str = "", api_key: str = "") -> Dict[str, Any]:
     """
     Master function: Returns granular deep hardware/PCB/motherboard specifications.
-    Tries live Google Gemini 2.5 Vision models (testing generate_content inside loop),
-    enriched and backed by deterministic Computer-Vision + IEEE/UNEP Hardware Catalog.
+    Tries live Vision models with strict 12s thread timeout, enriched and backed
+    by deterministic Computer-Vision + IEEE/UNEP Hardware Catalog.
     """
     cv_telemetry = inspect_image_visually(image_bytes)
     matched_key = analyze_image_heuristics(image_bytes, filename)
     base_specs = dict(FLAGSHIP_CATALOG.get(matched_key, FLAGSHIP_CATALOG["desktop_atx_motherboard"]))
+    if matched_key in _MODEL_WEIGHTS_G and "estimated_weight_g" not in base_specs:
+        base_specs["estimated_weight_g"] = _MODEL_WEIGHTS_G[matched_key]
     base_specs = _refine_general_category_from_clues(base_specs, filename, cv_telemetry)
     base_specs["cv_telemetry"] = cv_telemetry
     if base_specs.get("category") == "PCBs/Circuit Boards" and not base_specs.get("solder_mask"):
+        base_specs["solder_mask"] = cv_telemetry.get("solder_mask_guess", "FR-4")
         base_specs["solder_mask"] = cv_telemetry.get("solder_mask_guess", "FR-4")
 
     if api_key and image_bytes:
@@ -1179,4 +1328,7 @@ Return ONLY one valid JSON object matching this schema:
         base_specs["confidence_pct"] = 89.5 if cv_telemetry.get("is_pcb_likely") else 86.0
     if "is_pcb_or_motherboard" not in base_specs:
         base_specs["is_pcb_or_motherboard"] = base_specs.get("category") == "PCBs/Circuit Boards"
+    if not base_specs.get("estimated_weight_g"):
+        base_specs["estimated_weight_g"] = _CATEGORY_DEFAULT_WEIGHTS_G.get(base_specs.get("category", "PCBs/Circuit Boards"), 650.0)
+    base_specs["estimated_weight_kg"] = round(float(base_specs["estimated_weight_g"]) / 1000.0, 3)
     return _apply_spot_valuation(base_specs)
