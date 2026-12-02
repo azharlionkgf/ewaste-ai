@@ -2436,37 +2436,20 @@ This industrial audit evaluates the material throughput, precious metal yield po
 
 # ═══ DASHBOARD ═══
 if page_id == "home":
-    _dash_lang = st.session_state.get('app_lang', 'en')
-    _dash_curr = curr_cfg()
-    _dash_country = st.session_state.get('app_jurisdiction', 'India')
-    _c_flag = GLOBAL_COUNTRIES.get(_dash_country, {}).get('flag', '🌐')
-    st.markdown('<h1 class="glow-title" style="font-size:3rem;letter-spacing:5px;">♻️ ECORECLAIM AI</h1>', unsafe_allow_html=True)
-    st.markdown('<p style="text-align:center;color:#9aa4b2;font-size:0.82rem;margin:-6px 0 8px 0;letter-spacing:1.4px;">Developed by <strong style="color:#FFD700;">Azhar</strong> &nbsp;•&nbsp; Guided by <strong style="color:#00FF7F;">Dr. Nisha S Amin</strong></p>', unsafe_allow_html=True)
-    st.markdown(f'<p style="text-align:center;color:#888;font-size:0.95rem;">{T("dash_sub")}</p>', unsafe_allow_html=True)
-
-    # ── ENTERPRISE AI & CIRCULAR ECONOMY HERO TELEMETRY SHOWCASE ──
-    st.markdown(f'''<div style="background:linear-gradient(135deg,rgba(220,20,60,0.12) 0%,rgba(0,191,255,0.08) 50%,rgba(0,255,127,0.10) 100%);
-        border:1px solid rgba(0,255,127,0.28);border-radius:18px;padding:20px 24px;margin:10px 0 18px 0;
-        box-shadow:0 10px 35px rgba(0,0,0,0.35);">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-            <div>
-                <span style="color:#00FF7F;font-family:Orbitron;font-size:.72rem;letter-spacing:2.5px;font-weight:700;">{T("hero_badge")}</span>
-                <h2 style="color:#fff;margin:6px 0 4px 0;font-size:1.45rem;font-family:Orbitron;">♻️ {T("hero_title")}</h2>
-                <p style="color:#ccc;font-size:.9rem;margin:0;max-width:820px;">{T("hero_desc")}</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <span style="background:rgba(0,255,127,0.14);border:1px solid rgba(0,255,127,0.35);border-radius:20px;padding:6px 14px;color:#00FF7F;font-size:.78rem;font-weight:700;">{_c_flag} {_dash_country}</span>
-                <span style="background:rgba(0,191,255,0.14);border:1px solid rgba(0,191,255,0.35);border-radius:20px;padding:6px 14px;color:#00BFFF;font-size:.78rem;font-weight:700;">🌐 {SUPPORTED_LANGUAGES.get(_dash_lang, _dash_lang)}</span>
-                <span style="background:rgba(255,215,0,0.14);border:1px solid rgba(255,215,0,0.35);border-radius:20px;padding:6px 14px;color:#FFD700;font-size:.78rem;font-weight:700;">💱 {_dash_curr[0]} ({_dash_curr[1]})</span>
-            </div>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-            <span class="tag" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#eee;">📸 Pure-Photo PCB &amp; 12-Metal Vision</span>
-            <span class="tag" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#eee;">⚡ Canonical CSV/ZIP &lt;1s Auto-ML</span>
-            <span class="tag" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#eee;">💬 ChatGPT-Grade Multilingual AI</span>
-            <span class="tag" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#eee;">🗄️ 50K–1L SQLite Persistent Vault</span>
+    st.markdown(f'<h1 class="glow-title" style="font-size:2.5rem;">{T("dash_title", "🏠 DASHBOARD")}</h1>', unsafe_allow_html=True)
+    st.markdown('''<div style="background:linear-gradient(135deg,rgba(10,10,10,.9),rgba(30,10,15,.8));border:1px solid rgba(220,180,50,.3);border-radius:16px;padding:28px;margin:15px 0;text-align:center;box-shadow:0 0 30px rgba(220,180,50,.08);">
+        <div style="font-size:.65rem;letter-spacing:6px;color:rgba(220,180,50,.6);margin-bottom:12px;">— ENTERPRISE E-WASTE INTELLIGENCE PLATFORM —</div>
+        <div style="font-size:2.2rem;font-weight:700;color:#FFD700;font-family:'Georgia','Times New Roman',serif;letter-spacing:3px;text-shadow:0 0 15px rgba(220,180,50,.3);">ECORECLAIM AI</div>
+        <div style="height:1px;background:linear-gradient(90deg,transparent,rgba(220,180,50,.4),transparent);margin:12px auto;width:60%;"></div>
+        <div style="display:flex;justify-content:center;gap:40px;flex-wrap:wrap;margin-top:10px;">
+            <div><span style="font-size:.6rem;letter-spacing:4px;color:#888;text-transform:uppercase;">Developed by</span><br>
+            <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">Azhar</span></div>
+            <div style="width:1px;background:rgba(220,180,50,.2);"></div>
+            <div><span style="font-size:.6rem;letter-spacing:4px;color:#888;text-transform:uppercase;">PROJECT GUIDE</span><br>
+            <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">Dr. Nisha S Amin</span></div>
         </div>
     </div>''', unsafe_allow_html=True)
+    st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
 
     hist = get_history(500)
     total_class = len(hist) if not hist.empty else 0

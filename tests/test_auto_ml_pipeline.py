@@ -230,6 +230,7 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert "Nisha S Amin" in dash_html
     assert "2SA25MC002" not in dash_html
     assert "AZHAR FAREED MULLA" not in dash_html
+    assert "ENTERPRISE AI COMMAND TELEMETRY" not in dash_html
     assert "PRESENT METAL RATES" in sb_html and "₹" in sb_html
     assert "CONNECTED LIVE ENTERPRISE SQLITE DATABASE" in dash_html
     assert len([s for s in at.selectbox if s.key == "dash_db_tbl_picker"]) == 1
