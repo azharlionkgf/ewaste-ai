@@ -768,23 +768,128 @@ FLAGSHIP_CATALOG = {
             "3. Grade as High-Yield Gold-Finger PCB / RAM scrap for direct acid/refinery recovery."
         ],
         "confidence": "High Probability PCB Signature"
+    },
+    "cisco_catalyst_switch": {
+        "brand": "CISCO",
+        "model": "Catalyst 9300 Enterprise Switch",
+        "category": "Networking Equipment",
+        "is_pcb_or_motherboard": True,
+        "pcb_subtype": "Telecom Enterprise Switch Mainboard (12-Layer High-Au)",
+        "pcb_layers": 12,
+        "estimated_weight_g": 4200,
+        "estimated_weight_kg": 4.2,
+        "processor": "Cisco UADP 2.0 ASIC + x86 Control CPU",
+        "ram": "8 GB DDR4 + 16 GB Flash",
+        "storage": "16 GB eMMC NVRAM",
+        "display": "SFP+ Uplink & 48-Port RJ45 Magnetics",
+        "camera": "None",
+        "battery": "CR2032 RTC Cell + Dual Hot-Swap PSU",
+        "components": [
+            {"name": "12-Layer Gold-Finger Switch Mainboard", "material": "High-Tg FR-4 + Thick ENIG Gold + Pd MLCCs", "weight_pct": 44.0, "hazardous": False, "recyclable": True, "value_usd": 52.00},
+            {"name": "Copper Inductor Chokes & SFP+ Cages", "material": "Oxygen-Free Copper + Tin-Plated Steel", "weight_pct": 22.0, "hazardous": False, "recyclable": True, "value_usd": 8.40},
+            {"name": "Aluminum Chassis & Extruded Heatsinks", "material": "6061 Aluminum Alloy", "weight_pct": 34.0, "hazardous": False, "recyclable": True, "value_usd": 3.80},
+        ],
+        "precious_metals": {"Gold (Au)": "560.0 mg", "Silver (Ag)": "2150.0 mg", "Copper (Cu)": "420.0 g", "Palladium (Pd)": "135.0 mg"},
+        "scrap_value_usd": 64.20,
+        "secondary_market_value_usd": 420.00,
+        "repairability_score": 8.2,
+        "confidence": "Enterprise Telecom Comparison Catalog",
+    },
+    "supermicro_xeon_server_board": {
+        "brand": "SUPERMICRO / DELL SERVER",
+        "model": "Dual-Socket Xeon Enterprise Server Board",
+        "category": "PCBs/Circuit Boards",
+        "is_pcb_or_motherboard": True,
+        "pcb_subtype": "12-Layer Telecom / Data Center Server Motherboard",
+        "pcb_layers": 12,
+        "estimated_weight_g": 2150,
+        "estimated_weight_kg": 2.15,
+        "processor": "Dual LGA3647 / LGA4189 Xeon Sockets",
+        "ram": "16x–24x DDR4 ECC DIMM Slots",
+        "storage": "SAS/NVMe Backplane + M.2 Enterprise Slots",
+        "display": "AST2500 BMC VGA",
+        "camera": "None",
+        "battery": "CR2032 RTC Lithium",
+        "components": [
+            {"name": "High-Grade Server Mainboard (Green/Teal FR-4)", "material": "12-Layer FR-4 + Au BGA Pins + Ta Caps", "weight_pct": 62.0, "hazardous": True, "recyclable": True, "value_usd": 68.50},
+            {"name": "Copper Heatpipes & VRM Chokes", "material": "Pure Cu + Ferrite", "weight_pct": 24.0, "hazardous": False, "recyclable": True, "value_usd": 6.20},
+            {"name": "Steel Socket ILMs & PCIe Shielding", "material": "Stainless Steel", "weight_pct": 14.0, "hazardous": False, "recyclable": True, "value_usd": 1.10},
+        ],
+        "precious_metals": {"Gold (Au)": "680.0 mg", "Silver (Ag)": "2650.0 mg", "Copper (Cu)": "460.0 g", "Palladium (Pd)": "148.0 mg"},
+        "scrap_value_usd": 75.80,
+        "secondary_market_value_usd": 290.00,
+        "repairability_score": 8.5,
+        "confidence": "Enterprise Server Comparison Catalog",
+    },
+    "apple_macbook_pro_m3": {
+        "brand": "APPLE",
+        "model": "MacBook Pro 16 (Apple Silicon M3 Max)",
+        "category": "Laptops",
+        "is_pcb_or_motherboard": False,
+        "pcb_subtype": "Ultra-HDI Apple Silicon Unibody Assembly",
+        "pcb_layers": 12,
+        "estimated_weight_g": 2140,
+        "estimated_weight_kg": 2.14,
+        "processor": "Apple M3 Max 16-Core SoC + Unified GPU",
+        "ram": "64 GB Unified LPDDR5X",
+        "storage": "1 TB Apple NVMe NAND",
+        "display": "16.2\" Liquid Retina XDR Mini-LED",
+        "camera": "1080p FaceTime HD",
+        "battery": "99.6 Wh 6-Cell Li-Po (High Co/Li)",
+        "components": [
+            {"name": "Apple M3 Logic Board (Black HDI)", "material": "12-Layer HDI FR-4 + Au/Pd BGA + Tantalum", "weight_pct": 14.0, "hazardous": False, "recyclable": True, "value_usd": 24.50},
+            {"name": "CNC Unibody Recycled Aluminum Chassis", "material": "6000-Series Aluminum Alloy", "weight_pct": 42.0, "hazardous": False, "recyclable": True, "value_usd": 3.20},
+            {"name": "99.6 Wh Multi-Cell Li-Po Battery Pack", "material": "LiCoO2 + Graphite + Copper Foil", "weight_pct": 24.0, "hazardous": True, "recyclable": True, "value_usd": 7.80},
+            {"name": "Mini-LED XDR Display Panel", "material": "Indium Tin Oxide + Aluminosilicate Glass", "weight_pct": 20.0, "hazardous": True, "recyclable": True, "value_usd": 5.40},
+        ],
+        "precious_metals": {"Gold (Au)": "145.0 mg", "Silver (Ag)": "680.0 mg", "Copper (Cu)": "74.0 g", "Palladium (Pd)": "38.0 mg", "Cobalt (Co)": "48.0 g", "Lithium (Li)": "7.2 g"},
+        "scrap_value_usd": 40.90,
+        "secondary_market_value_usd": 980.00,
+        "repairability_score": 6.0,
+        "confidence": "Flagship Apple Silicon Comparison Catalog",
+    },
+    "ev_lithium_battery_bms": {
+        "brand": "CATL / LITHIUM PACK",
+        "model": "Smart Lithium-Ion / LiFePO4 Pack + BMS PCB",
+        "category": "Batteries",
+        "is_pcb_or_motherboard": False,
+        "pcb_subtype": "High-Energy Battery Module + Balance BMS Board",
+        "pcb_layers": 6,
+        "estimated_weight_g": 1850,
+        "estimated_weight_kg": 1.85,
+        "processor": "TI / NXP Battery Management MCU",
+        "ram": "Embedded Flash",
+        "storage": "Cycle Telemetry EEPROM",
+        "display": "LED Charge State Bar",
+        "camera": "None",
+        "battery": "Li-Ion / Ni-Cd / LiCoO2 Multi-Cell Array",
+        "components": [
+            {"name": "Lithium Cathode Cells (Co / Ni / Li / Mn)", "material": "NMC / LCO Active Material + Al/Cu Foils", "weight_pct": 68.0, "hazardous": True, "recyclable": True, "value_usd": 14.20},
+            {"name": "BMS Protection & Balance PCB", "material": "6-Layer FR-4 + Thick Copper Busbars", "weight_pct": 16.0, "hazardous": False, "recyclable": True, "value_usd": 4.90},
+            {"name": "Nickel Strips & Flame-Retardant Housing", "material": "Pure Nickel Tabs + ABS/PC Shell", "weight_pct": 16.0, "hazardous": False, "recyclable": True, "value_usd": 1.40},
+        ],
+        "precious_metals": {"Gold (Au)": "45.0 mg", "Silver (Ag)": "260.0 mg", "Copper (Cu)": "145.0 g", "Palladium (Pd)": "14.0 mg", "Cobalt (Co)": "195.0 g", "Lithium (Li)": "52.0 g"},
+        "scrap_value_usd": 20.50,
+        "secondary_market_value_usd": 65.00,
+        "repairability_score": 5.5,
+        "confidence": "Battery & Critical Minerals Comparison Catalog",
     }
 }
 
 
 # Real global metal spot price reference (USD per mg / g — transparently documented for online cross-check)
 SPOT_METAL_RATES = {
-    "gold_usd_per_mg": 0.085,       # ~$85/g
-    "silver_usd_per_mg": 0.00095,   # ~$0.95/g
-    "copper_usd_per_g": 0.0095,     # ~$9.50/kg
-    "palladium_usd_per_mg": 0.032,  # ~$32/g
-    "platinum_usd_per_mg": 0.031,   # ~$31/g
-    "aluminum_usd_per_g": 0.0024,   # ~$2.40/kg
+    "gold_usd_per_mg": 0.1055,      # ~$105.50/g (~Rs. 9,125/g)
+    "silver_usd_per_mg": 0.00124,   # ~$1.24/g (~Rs. 107/g)
+    "copper_usd_per_g": 0.01025,    # ~$10.25/kg (~Rs. 886/kg)
+    "palladium_usd_per_mg": 0.0382, # ~$38.20/g (~Rs. 3,304/g)
+    "platinum_usd_per_mg": 0.0341,  # ~$34.10/g (~Rs. 2,950/g)
+    "aluminum_usd_per_g": 0.00268,  # ~$2.68/kg
     "steel_usd_per_g": 0.00045,     # ~$0.45/kg
-    "tin_usd_per_g": 0.029,         # ~$29/kg
-    "nickel_usd_per_g": 0.017,      # ~$17/kg
-    "lithium_usd_per_g": 0.016,     # ~$16/kg Li-carb eq
-    "cobalt_usd_per_g": 0.033,      # ~$33/kg
+    "tin_usd_per_g": 0.0324,        # ~$32.40/kg
+    "nickel_usd_per_g": 0.0179,     # ~$17.90/kg
+    "lithium_usd_per_g": 0.0186,    # ~$18.60/kg
+    "cobalt_usd_per_g": 0.0318,     # ~$31.80/kg
 }
 
 
@@ -1290,32 +1395,68 @@ def extract_video_keyframes(video_bytes: bytes, filename: str = "ewaste_video.mp
 
 
 def _enrich_pcb_from_enterprise_db(specs: Dict[str, Any]) -> None:
-    """Cross-verify detected motherboard/PCB against enterprise DB motherboard_hardware_catalog."""
-    if not specs.get("is_pcb_or_motherboard"):
-        return
+    """Cross-verify detected hardware/PCB against 130+ catalog boards & 50,000+ inventory items in SQLite DB."""
     try:
         import sqlite3
         db_p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "ewaste_enterprise.db")
         if not os.path.exists(db_p):
             return
         conn = sqlite3.connect(db_p)
+        # 1. Sync live daily material spot prices directly from SQLite if present
+        try:
+            for mat_nm, unit_s, px_usd in conn.execute("SELECT material, unit, price_usd FROM material_prices").fetchall():
+                ml = str(mat_nm).lower()
+                pv = float(px_usd or 0.0)
+                if pv <= 0:
+                    continue
+                if "gold" in ml: SPOT_METAL_RATES["gold_usd_per_mg"] = pv / 1000.0
+                elif "silver" in ml: SPOT_METAL_RATES["silver_usd_per_mg"] = pv / 1000.0
+                elif "palladium" in ml: SPOT_METAL_RATES["palladium_usd_per_mg"] = pv / 1000.0
+                elif "platinum" in ml: SPOT_METAL_RATES["platinum_usd_per_mg"] = pv / 1000.0
+                elif "copper" in ml: SPOT_METAL_RATES["copper_usd_per_g"] = pv / 1000.0
+                elif "cobalt" in ml: SPOT_METAL_RATES["cobalt_usd_per_g"] = pv / 1000.0
+                elif "lithium" in ml: SPOT_METAL_RATES["lithium_usd_per_g"] = pv / 1000.0
+                elif "nickel" in ml: SPOT_METAL_RATES["nickel_usd_per_g"] = pv / 1000.0
+                elif "tin" in ml: SPOT_METAL_RATES["tin_usd_per_g"] = pv / 1000.0
+                elif "aluminum" in ml: SPOT_METAL_RATES["aluminum_usd_per_g"] = pv / 1000.0
+        except Exception:
+            pass
+
+        # 2. Match against expanded 130+ motherboard_hardware_catalog schema
         rows = conn.execute(
-            "SELECT brand, model_name, pcb_type, socket_or_interface, chipset, pcb_layers, solder_mask, estimated_weight_g, gold_mg, silver_mg, copper_g, palladium_mg FROM motherboard_hardware_catalog"
+            "SELECT brand, model, category, form_factor, socket_or_chipset, memory_support, pcb_layers, weight_grams, gold_mg, silver_mg, copper_g, palladium_mg, est_scrap_usd FROM motherboard_hardware_catalog"
         ).fetchall()
-        conn.close()
         brand_l = str(specs.get("brand", "")).lower()
         model_l = str(specs.get("model", "")).lower()
+        cat_l = str(specs.get("category", "")).lower()
         sub_l = str(specs.get("pcb_subtype", "")).lower()
+
         best = None
+        best_score = -1
         for r in rows:
-            rb, rm, rtype = str(r[0]).lower(), str(r[1]).lower(), str(r[2]).lower()
-            if (rb in brand_l or any(tok in model_l for tok in rm.split()[:2])) and (sub_l in rtype or rtype in sub_l or "motherboard" in sub_l):
+            rb, rm, rcat = str(r[0]).lower(), str(r[1]).lower(), str(r[2]).lower()
+            sc = 0
+            if rb in brand_l or brand_l in rb:
+                sc += 4
+            rm_toks = [t for t in rm.replace("-", " ").split() if len(t) >= 2]
+            sc += sum(2 for tok in rm_toks if tok in model_l)
+            if rcat in cat_l or cat_l in rcat or (specs.get("is_pcb_or_motherboard") and "pcb" in rcat):
+                sc += 2
+            if sc > best_score and sc >= 3:
+                best_score = sc
                 best = r
-                break
+        inv_cnt = 0
+        try:
+            inv_cnt = int(conn.execute("SELECT COUNT(*) FROM ewaste_inventory WHERE device_category LIKE ?", (f"%{cat_l.split('/')[0].split()[0]}%",)).fetchone()[0])
+        except Exception:
+            pass
+        conn.close()
+
+        specs["comparison_peers_count"] = int(len(rows) + inv_cnt)
         if best:
-            specs["db_verified_match"] = f"{best[0]} {best[1]} ({best[3]} · {best[4]})"
+            specs["db_verified_match"] = f"{best[0]} {best[1]} ({best[3]} · {best[4]} · {int(best[6])}-Layer)"
             if not specs.get("pcb_layers"):
-                specs["pcb_layers"] = int(best[5] or 6)
+                specs["pcb_layers"] = int(best[6] or 6)
     except Exception:
         pass
 

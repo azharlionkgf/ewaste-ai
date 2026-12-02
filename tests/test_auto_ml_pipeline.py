@@ -222,11 +222,15 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert "50,000 Records (50K)" in scale_sel.options
     assert "1,00,000 Records (1 Lakh)" in scale_sel.options
 
-    # Verify personal name/USN/guide are removed from Dashboard and Live SQLite DB panel is visible
+    # Verify prominent ECORECLAIM AI branding + small Azhar/Nisha S Amin credit (without USN) + Live Metal INR Ticker & SQLite DB panel
     dash_html = "\n".join(m.value for m in at.markdown)
-    assert "AZHAR FAREED MULLA" not in dash_html
+    sb_html = "\n".join(m.value for m in at.sidebar.markdown)
+    assert "ECORECLAIM AI" in dash_html
+    assert "Developed by" in dash_html and "Azhar" in dash_html
+    assert "Nisha S Amin" in dash_html
     assert "2SA25MC002" not in dash_html
-    assert "Nisha S Amin" not in dash_html
+    assert "AZHAR FAREED MULLA" not in dash_html
+    assert "PRESENT METAL RATES" in sb_html and "₹" in sb_html
     assert "CONNECTED LIVE ENTERPRISE SQLITE DATABASE" in dash_html
     assert len([s for s in at.selectbox if s.key == "dash_db_tbl_picker"]) == 1
     assert all(b.key not in ("dash_quick_3d", "dash_btn_3d") for b in at.button)
@@ -664,4 +668,66 @@ def test_global_currency_sync_and_links_across_pages():
     assert len(at.exception) == 0, str([e.message for e in at.exception])
     act_html = "\n".join(m.value for m in at.markdown)
     assert "Tracked Recovery (INR)" in act_html or "Sample Yield Value (2K · INR)" in act_html
+
+    # Verify full-app Language switcher works (Hindi + RTL/Country sync) across UI & Sidebar
+    lang_sel = [s for s in at.selectbox if s.key == "sb_language_picker"][0]
+    lang_sel.set_value("hi")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["app_lang"] == "hi"
+    hi_html = "\n".join(m.value for m in at.markdown)
+    assert "मेरी गतिविधि" in hi_html
+
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    assert "♻️ रिकवरी सलाहकार" in nav_radio.options
+    nav_radio.set_value("♻️ रिकवरी सलाहकार")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    rec_hi_html = "\n".join(m.value for m in at.markdown)
+    assert "रिकवरी सलाहकार" in rec_hi_html
+
+    # Verify Country change cleanly updates BOTH Language and Currency without reverting!
+    ctry_sel = [s for s in at.selectbox if s.key == "sb_country_picker"][0]
+    ctry_sel.set_value("United Kingdom")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["app_lang"] == "en"
+    assert at.session_state["app_curr"] == "GBP"
+    gbp_html = "\n".join(m.value for m in at.markdown)
+    assert "Value (GBP)" in gbp_html and "£" in gbp_html
+
+
+def test_expanded_db_comparison_canonical_conversion_and_express_metals():
+    import sqlite3
+    from app.auto_ml_pipeline import convert_to_canonical_csv_and_zip
+    from src.device_specs_engine import FLAGSHIP_CATALOG, get_deep_device_specs
+
+    assert len(FLAGSHIP_CATALOG) >= 12
+    db_p = os.path.join(PROJECT_ROOT, "data", "ewaste_enterprise.db")
+    conn = sqlite3.connect(db_p)
+    mobo_cnt = conn.execute("SELECT COUNT(*) FROM motherboard_hardware_catalog").fetchone()[0]
+    mat_cnt = conn.execute("SELECT COUNT(*) FROM material_prices").fetchone()[0]
+    conn.close()
+    assert mobo_cnt >= 120
+    assert mat_cnt >= 20
+
+    # Verify DB comparison cross-match works on motherboard query
+    specs = get_deep_device_specs(filename="asus_rog_strix_b550_f.jpg", api_key="")
+    assert specs.get("db_verified_match") and "ASUS" in specs["db_verified_match"]
+    assert int(specs.get("comparison_peers_count", 0)) >= 120
+
+    # Verify canonical Stage-0 CSV/ZIP conversion + Express sub-second run
+    df_sample = pd.DataFrame({
+        "device_category": ["PCBs/Circuit Boards", "Laptops", "Mobile Phones"] * 25,
+        "weight_kg": [0.85, 1.9, 0.21] * 25,
+        "gold_content_mg": [190.0, 65.0, 32.0] * 25,
+        "copper_content_g": [140.0, 55.0, 15.0] * 25,
+    })
+    pkg = convert_to_canonical_csv_and_zip(df_sample, "test_hw_batch", source_format="JSON")
+    assert pkg["csv_bytes"].startswith(b"device_category,weight_kg")
+    assert len(pkg["zip_bytes"]) > 100
+    assert pkg["conv_ms"] < 2000.0
+    res_fast = run_end_to_end_pipeline(pkg["df_norm"], dataset_name="fast_expr", target_col="device_category", express_mode=True)
+    assert len(res_fast["train"]["leaderboard"]) == 8
+    assert res_fast["duration_s"] < 5.0
 
