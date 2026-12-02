@@ -44,7 +44,7 @@ def _draw_header_footer(canvas, doc):
     canvas.restoreState()
 
 
-def generate_academic_paper_pdf(output_path: str) -> str:
+def generate_academic_paper_pdf(output_path: str, abstract_intro_only: bool = False) -> str:
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     doc = SimpleDocTemplate(
         output_path,
@@ -315,6 +315,10 @@ def generate_academic_paper_pdf(output_path: str) -> str:
         )
     )
 
+    if abstract_intro_only:
+        doc.build(story, onFirstPage=_draw_header_footer, onLaterPages=_draw_header_footer)
+        return output_path
+
     # ── 2. SYSTEM ARCHITECTURE & METHODOLOGY ──
     story.append(Paragraph("2. System Architecture and Methodology", h1_style))
 
@@ -454,8 +458,15 @@ def generate_academic_paper_pdf(output_path: str) -> str:
 
 if __name__ == "__main__":
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    out_2pg = os.path.join(root, "docs", "EcoReclaim_AI_Abstract_Introduction_02Dec2026.pdf")
     out1 = os.path.join(root, "docs", "EcoReclaim_AI_Research_Paper_02Dec2026.pdf")
     out2 = os.path.join(root, "docs", "E_Waste_AI_Research_Paper.pdf")
-    generate_academic_paper_pdf(out1)
-    generate_academic_paper_pdf(out2)
-    print("Generated PDFs:", out1, os.path.getsize(out1), "|", out2, os.path.getsize(out2))
+    generate_academic_paper_pdf(out_2pg, abstract_intro_only=True)
+    generate_academic_paper_pdf(out1, abstract_intro_only=True)
+    generate_academic_paper_pdf(out2, abstract_intro_only=False)
+    print(
+        "Generated PDFs:",
+        out_2pg, os.path.getsize(out_2pg),
+        "|", out1, os.path.getsize(out1),
+        "|", out2, os.path.getsize(out2),
+    )
