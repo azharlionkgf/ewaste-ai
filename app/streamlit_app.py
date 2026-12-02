@@ -679,11 +679,11 @@ header{background:transparent!important;}
 .glow-title{font-family:'Orbitron',sans-serif!important;color:#DC143C;text-shadow:0 0 10px rgba(220,20,60,.5),0 0 30px rgba(220,20,60,.2);text-align:center;letter-spacing:3px;animation:tG 3s ease-in-out infinite alternate;}
 @keyframes tG{0%{text-shadow:0 0 10px rgba(220,20,60,.5)}100%{text-shadow:0 0 25px rgba(220,20,60,.8),0 0 50px rgba(220,20,60,.3)}}
 .subtitle{font-family:'Rajdhani',sans-serif;color:#888;text-align:center;font-size:1.3rem;letter-spacing:5px;text-transform:uppercase;}
-.metric-card{background:linear-gradient(145deg,rgba(220,20,60,.12),rgba(10,10,10,.8));border:1px solid rgba(220,20,60,.3);border-radius:16px;padding:18px 14px;text-align:center;transition:all .4s;animation:fadeUp .6s ease;min-height:146px;height:146px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;}
+.metric-card{background:linear-gradient(145deg,rgba(220,20,60,.12),rgba(10,10,10,.8));border:1px solid rgba(220,20,60,.3);border-radius:16px;padding:18px 14px;text-align:center;transition:all .4s;animation:fadeUp .6s ease;min-height:146px;height:146px;max-height:146px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;}
 .metric-card:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 15px 40px rgba(220,20,60,.25);animation:glow 2s infinite;}
 .metric-icon{font-size:2.1rem;margin-bottom:6px;line-height:1;}
-.metric-value{font-family:'Orbitron',sans-serif;font-size:clamp(1.05rem,1.65vw,1.65rem);font-weight:700;color:#fff;line-height:1.2;word-break:break-word;text-align:center;}
-.metric-label{font-family:'Rajdhani',sans-serif;font-size:.88rem;color:#aaa;text-transform:uppercase;letter-spacing:1.5px;margin-top:6px;line-height:1.2;}
+.metric-value{font-family:'Orbitron',sans-serif;font-size:clamp(1.0rem,1.55vw,1.6rem);font-weight:700;color:#fff;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
+.metric-label{font-family:'Rajdhani',sans-serif;font-size:.86rem;color:#aaa;text-transform:uppercase;letter-spacing:1.2px;margin-top:6px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 [data-testid="stSidebar"]{background:linear-gradient(180deg,#0d0d0d 0%,#150508 50%,#0d0d0d 100%)!important;border-right:1px solid rgba(220,20,60,.2);}
 .stButton>button{background:linear-gradient(135deg,#DC143C 0%,#8B0000 100%)!important;color:white!important;border:none!important;border-radius:12px!important;font-family:'Rajdhani',sans-serif!important;font-weight:700!important;font-size:1.1rem!important;letter-spacing:1px!important;padding:12px 24px!important;transition:all .3s!important;box-shadow:0 4px 15px rgba(220,20,60,.3)!important;}
 .stButton>button:hover{transform:scale(1.05) translateY(-2px)!important;box-shadow:0 8px 30px rgba(220,20,60,.5)!important;}
@@ -760,7 +760,7 @@ iframe{max-width:100%!important;}
     [data-testid="stSidebar"]{min-width:220px!important;max-width:260px!important;}
     .glow-title{font-size:1.2rem!important;letter-spacing:1px!important;}
     .subtitle{font-size:.8rem!important;letter-spacing:1px!important;}
-    .metric-card{padding:10px 6px!important;border-radius:10px!important;}
+    .metric-card{padding:10px 6px!important;border-radius:10px!important;height:112px!important;min-height:112px!important;max-height:112px!important;}
     .metric-icon{font-size:1.2rem!important;}
     .metric-value{font-size:1rem!important;}
     .metric-label{font-size:.6rem!important;letter-spacing:1px!important;}
@@ -2577,7 +2577,7 @@ if page_id == "home":
     with _d4:
         st.markdown(f'<div class="metric-card"><div class="metric-icon">🔐</div><div class="metric-value" style="color:#00BFFF;">{_db_vault_n:,}</div><div class="metric-label">Saved Vault Records</div></div>', unsafe_allow_html=True)
 
-    st.caption(f"**Engine:** `data/ewaste_enterprise.db` · **Status:** {_db_live_status} · Har Scan, ML Train, Intake, Pickup, ROI Forecast, Certificate & Complaint automatically DB mein save hota hai.")
+    st.caption(f"**Engine:** `data/ewaste_enterprise.db` · **Status:** {_db_live_status} · Every Scan, ML Run, Intake, Pickup, ROI Forecast, Certificate & Complaint is automatically saved to the SQLite DB.")
 
     if _db_tbls:
         with st.expander("🔍 View & Inspect Live Database Tables Right Here (Anytime DB Explorer)", expanded=False):
@@ -2892,7 +2892,7 @@ elif page_id == "image":
             with _rm4:
                 st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00CED1;"><h4 style="color:#00CED1;">💎 Palladium</h4><h3>{pd_mg:,.1f} mg</h3><p style="color:#888;">{fmt_money(mv.get("palladium_usd", pd_mg*0.032))}</p></div>', unsafe_allow_html=True)
             with _rm5:
-                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00FF7F;"><h4 style="color:#00FF7F;">💰 Total Metals</h4><h3 style="color:#00FF7F;">{fmt_money(spot_usd)}</h3><p style="color:#aaa;">{curr_code} (≈${spot_usd:,.2f} USD)</p></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00FF7F;"><h4 style="color:#00FF7F;">💰 Total Metals</h4><h3 style="color:#00FF7F;">{fmt_money(spot_usd)}</h3><p style="color:#aaa;">{fmt_money(spot_usd, with_code=True)}</p></div>', unsafe_allow_html=True)
 
             all_metals = specs.get("all_metals_breakdown") or []
             if all_metals:
@@ -3020,7 +3020,7 @@ elif page_id == "image":
                 f"- **Detected Internal Components:** {comp_str}\n"
                 f"- **Spot Metals ({curr_code}):** Au {au_mg:.1f} mg ({fmt_money(mv.get('gold_usd',0))}), Ag {ag_mg:.1f} mg ({fmt_money(mv.get('silver_usd',0))}), "
                 f"Cu {cu_g:.1f} g ({fmt_money(mv.get('copper_usd',0))}), Pd {pd_mg:.1f} mg ({fmt_money(mv.get('palladium_usd',0))})\n"
-                f"- **Total Spot Scrap Value:** {spot_local_str} (≈${spot_usd:.2f} USD)\n"
+                f"- **Total Spot Scrap Value:** {fmt_money(spot_usd, with_code=True)}\n"
                 f"- **Primary Hazard:** {haz_txt}\n"
             )
             st.download_button(
@@ -3116,7 +3116,7 @@ elif page_id == "chatbot":
             _v = 2
             def __init__(self, api_k):
                 self._key = api_k
-                self._models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash"]
+                self._models = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]
 
             def generate_chat(self, prompt_text: str, system_prompt: str = "", history: list = None):
                 from google import genai
@@ -3264,7 +3264,7 @@ elif page_id == "chatbot":
 ---
 
 ### 💰 Economic & Scrap Valuation:
-- 💵 **Estimated Raw Scrap Yield:** **{scrap_formatted} (${scrap_val:.2f} USD)**
+- 💵 **Estimated Raw Scrap Yield:** **{fmt_money(scrap_val, with_code=True)}**
 - 🏷️ **Secondary Refurbished Resale:** **{resale_formatted}**
 - 🔧 **Repairability Index:** **{deep_specs.get('repairability_score', 7.5)}/10**
 
@@ -3542,11 +3542,11 @@ elif page_id == "history":
             except Exception:
                 pass
         else:
-            st.info("📭 Abhi koi recent activity record nahi hui hai. Koi dataset train karein, image scan karein, device register karein ya complaint daalein — sab turant yahan dikhega!")
+            st.info("📭 No recent activity recorded yet. Train a dataset, scan an image, register a device, or submit a complaint — everything will appear here live!")
 
     with hist_tab_vault:
         st.markdown('<div class="section-header">🗄️ PERMANENT SQLITE DATABASE VAULT (ALL SAVED RECORDS)</div>', unsafe_allow_html=True)
-        st.markdown('<p style="color:#aaa;">Aap jo bhi Scan, ML Model Train, Device Intake, Doorstep Pickup, Compliance Certificate, ROI Forecast ya Complaint banate hain, sab yahan permanently <code>data/ewaste_enterprise.db</code> mein save rehta hai — kabhi bhi dekhein aur export karein!</p>', unsafe_allow_html=True)
+        st.markdown('<p style="color:#aaa;">Every Scan, ML Training Run, Device Intake, Doorstep Pickup, Compliance Certificate, ROI Forecast, or Complaint you create is saved permanently in <code>data/ewaste_enterprise.db</code> — inspect or export anytime!</p>', unsafe_allow_html=True)
         _vc1, _vc2 = st.columns([2, 1])
         with _vc1:
             _v_tbl = st.selectbox("Select Saved Records Table:", list(VAULT_TABLES.keys()), format_func=lambda k: VAULT_TABLES[k], key="vault_tbl_picker")
@@ -3578,7 +3578,7 @@ elif page_id == "history":
                 use_container_width=True,
             )
         else:
-            st.info(f"📭 Table `{_v_tbl}` abhi khaali hai — jaise hi aap is feature ko use karenge, record permanently database me save ho jayega!")
+            st.info(f"📭 Table `{_v_tbl}` is currently empty — once you use this feature, records are permanently saved here!")
 
     with hist_tab1:
         _ent_code, _ent_sym, _ent_rate = curr_cfg()

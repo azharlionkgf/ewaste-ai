@@ -1741,7 +1741,7 @@ def _render_single_image_result(uploaded_img: Any, activity_cb: Optional[Any] = 
             )
         except Exception:
             pass
-    st.caption("Tip: Batch training ke liye 2+ raw images ek saath select karein, Image ZIP upload karein, ya CSV/Excel/JSON/SQLite dataset daalein.")
+    st.caption("Tip: Select 2+ raw images together for batch training, upload an Image ZIP, or load any CSV/Excel/JSON/SQLite dataset.")
 
 
 def _render_hardware_domain_insights(df_clean: pd.DataFrame) -> None:
@@ -2098,8 +2098,8 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     df_raw = st.session_state.get("auto_ds_raw")
     if df_raw is None:
         st.info(
-            "👆 **Upar Model select karein** (e.g. Random Forest ya Auto-Select Best) aur **koi bhi format (CSV / Excel / JSON / SQLite DB / XML / Images / ZIP) upload karein** "
-            "— app sabse pehle use standard **CSV / ZIP form** me convert karega, phir < 1 second me clean, preprocess aur train karega."
+            "👆 **Select your ML Model above** (e.g. Random Forest or Auto-Select Best) and **upload ANY format (CSV / Excel / JSON / SQLite DB / XML / Images / ZIP)** "
+            "— the pipeline first normalizes your data into standard **CSV / ZIP**, then cleans, preprocesses & trains in under a second."
         )
         return
 

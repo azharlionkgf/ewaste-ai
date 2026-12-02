@@ -1535,11 +1535,11 @@ def get_deep_device_specs(image_bytes: Optional[bytes] = None, filename: str = "
 
             import time as _time
             candidates = [
-                "gemini-3.1-flash-lite",
-                "gemini-3.6-flash",
                 "gemini-flash-lite-latest",
-                "gemini-3.5-flash",
                 "gemini-3.5-flash-lite",
+                "gemini-3.5-flash",
+                "gemini-3.1-flash-lite",
+                "gemini-3-flash-preview",
             ]
             _t_vis = _time.perf_counter()
             prompt = """You are a Master Hardware Forensics Engineer & IEEE/UNEP Certified E-Waste Metallurgist.

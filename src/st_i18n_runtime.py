@@ -22,10 +22,14 @@ _CODE_BLOCK_RE = re.compile(r"```.*?```|`[^`\n]+`", re.DOTALL)
 _HTML_TAG_RE = re.compile(r"(<[^>]+>)")
 _EMOJI_PFX_RE = re.compile(r"^([^\w\s.,:;!?()\[\]{}'\"/\-\\]+(?:\s+[^\w\s.,:;!?()\[\]{}'\"/\-\\]+)*\s+)(.+)$")
 _CODE_SFX_RE = re.compile(r"^(.+?)(\s*\([A-Z]{2,6}(?:\s*·[^)]+)?\)|\s*\*|\s*:\s*)$")
-_SHOWING_RE = re.compile(r"^(?:\*\*)?Showing\s+([\d,]+)\s+of\s+([\d,]+)\s+records?(?:\*\*)?$", re.IGNORECASE)
+_SHOWING_RE = re.compile(r"^(?:\*\*)?Showing\s+([\d,]+)\s+of\s+([\d,]+)\s+(records?|entries)(?:\*\*)?$", re.IGNORECASE)
 _TABLE_STORED_RE = re.compile(r"^(?:\*\*)?Table\s+(.+?)\s+[—-]\s+([\d,]+)\s+total records stored permanently.*$", re.IGNORECASE)
 _FOUND_CENTERS_RE = re.compile(r"^(?:###\s*)?(?:🏢\s*)?Found\s+\*\*?([\d,]+)\*\*?\s+Certified E-Waste Facilities in your proximity:?$", re.IGNORECASE)
 _DB_TABLES_LBL_RE = re.compile(r"^SQLite DB\s*\((\d+)\s*Tables\)$", re.IGNORECASE)
+_ENT_DB_SIZE_RE = re.compile(r"^Enterprise DB Size\s*\((\d+)\s*Tables\)$", re.IGNORECASE)
+_PREP_BACKUP_RE = re.compile(r"^📦\s*Prepare Full DB Backup\s*\(([^)]+)\)$", re.IGNORECASE)
+_DS_CNT_LINE_RE = re.compile(r"^([\d,]+)\s+(Dataset Rows|Processing Logs)$", re.IGNORECASE)
+_REL_TBLS_LINE_RE = re.compile(r"^(\d+)\s+Relational Tables\s*·\s*(.+)$", re.IGNORECASE)
 _DB_SB_CONN_RE = re.compile(r"^●\s*SQLITE DB\s*(CONNECTED|READY)\s*·\s*(\d+)\s*TABLES$", re.IGNORECASE)
 _CLEANED_ROWS_RE = re.compile(r"^Cleaned Rows\s*\(([^)]+)\)$", re.IGNORECASE)
 _NULLS_FIXED_RE = re.compile(r"^Nulls Fixed\s*\(([^)]+)\)$", re.IGNORECASE)
@@ -130,6 +134,7 @@ def _get_lang_lookup(lang: str) -> Dict[str, Any]:
             "DEVICES", "LOGS", "CENTERS", "Database", "Tables", "Active",
             "Language", "Currency", "Classification", "Regression", "Auto-Detect",
             "Full", "Medium", "High", "Low", "Median", "Mean", "Zero", "Mode",
+            "Models", "Engine", "GitHub", "rows", "UPTIME SLA", "Penalty", "Updated",
         ):
             phrase_pairs.append((ks, vs))
 
@@ -224,6 +229,28 @@ def tr_phrase(text: Any, lang: str = "en") -> Any:
         w_t = _lookup_exact("Tables", tbl) or "Tables"
         return f"SQLite DB ({n_t} {w_t})"
 
+    m_edb = _ENT_DB_SIZE_RE.match(stripped)
+    if m_edb:
+        n_t = m_edb.group(1)
+        w_sz = _lookup_exact("Enterprise DB Size", tbl) or "Enterprise DB Size"
+        w_t = _lookup_exact("Tables", tbl) or "Tables"
+        return f"{w_sz} ({n_t} {w_t})"
+
+    m_pb = _PREP_BACKUP_RE.match(stripped)
+    if m_pb:
+        w_pb = _lookup_exact("Prepare Full DB Backup", tbl) or "Prepare Full DB Backup"
+        return f"📦 {w_pb} ({m_pb.group(1)})"
+
+    m_dc = _DS_CNT_LINE_RE.match(stripped)
+    if m_dc:
+        w_lbl = _lookup_exact(m_dc.group(2), tbl) or m_dc.group(2)
+        return f"{m_dc.group(1)} {w_lbl}"
+
+    m_rt = _REL_TBLS_LINE_RE.match(stripped)
+    if m_rt:
+        w_rel = _lookup_exact("Relational Tables", tbl) or "Relational Tables"
+        return f"{m_rt.group(1)} {w_rel} · {m_rt.group(2)}"
+
     m_cr = _CLEANED_ROWS_RE.match(stripped)
     if m_cr:
         base = _lookup_exact("Cleaned Rows", tbl) or "Cleaned Rows"
@@ -244,7 +271,19 @@ def tr_phrase(text: Any, lang: str = "en") -> Any:
         w_tr = _lookup_exact("Total Revenue", tbl) or "Total Revenue"
         return f"{m_tm.group(1)}M {w_tr}"
 
-    # 3. Handle prefix emoji, numbered-list prefix ("1. "), outer parens, and suffixes like " (INR)" or ":"
+    m_act = re.match(r"^📊\s*Active:\s*\*\*([\d,]+)\*\*\s*rows$", stripped, re.IGNORECASE)
+    if m_act:
+        w_a = _lookup_exact("Active", tbl) or "Active"
+        w_r = _lookup_exact("rows", tbl) or "rows"
+        return f"📊 {w_a}: **{m_act.group(1)}** {w_r}"
+
+    m_emp = re.match(r"^(?:📭\s*)?Table\s+([^\s]+)\s+(?:is currently empty|has no saved user records yet)\s*[—-]\s*(.+)$", stripped, re.IGNORECASE)
+    if m_emp:
+        w_t = _lookup_exact("Tables", tbl) or "Table"
+        w_rest = _lookup_exact("Table is currently empty — once you use this feature, records are permanently saved here!", tbl) or m_emp.group(2)
+        return f"📭 {w_t} {m_emp.group(1)}: {w_rest}"
+
+    # 3. Handle prefix emoji, bold wrapper (**...**), numbered-list prefix ("1. "), outer parens, and suffixes like " (INR)" or ":"
     pfx = ""
     work = stripped
     em = _EMOJI_PFX_RE.match(work)
@@ -254,6 +293,12 @@ def tr_phrase(text: Any, lang: str = "en") -> Any:
         hit_e = _lookup_exact(work, tbl)
         if hit_e:
             return f"{pfx}{hit_e}"
+
+    if work.startswith("**") and work.endswith("**") and len(work) > 5:
+        inner_b = work[2:-2].strip()
+        hit_b = _lookup_exact(inner_b, tbl)
+        if hit_b:
+            return f"{pfx}**{hit_b}**"
 
     m_num = re.match(r"^(\d+\.\s+)(.+)$", work)
     if m_num:
