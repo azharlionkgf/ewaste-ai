@@ -1823,48 +1823,92 @@ def _render_hardware_domain_insights(df_clean: pd.DataFrame) -> None:
     except Exception:
         _inr_rate = 86.50
 
-    st.markdown('<div class="section-header">💰 DATASET TOTAL AMOUNT, METALS INVENTORY &amp; REVENUE BREAKDOWN</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">💚 FINAL EXTRACTED METALS INVENTORY (ONE BY ONE IN KG), TOTAL AMOUNT &amp; REVENUE</div>', unsafe_allow_html=True)
+    total_metals_kg = (
+        (total_au_mg + total_ag_mg + total_pd_mg) / 1_000_000.0
+        + (total_cu_g + total_co_g + total_sn_g + total_ni_g + total_al_g + total_li_g) / 1000.0
+    )
     _d1, _d2, _d3, _d4 = st.columns(4)
     with _d1:
         st.markdown(
-            f'<div class="metric-card"><div class="metric-icon">💰</div>'
+            f'<div class="metric-card" style="border-color:rgba(0,255,127,0.45);"><div class="metric-icon">💰</div>'
             f'<div class="metric-value green-value">{_fmt_cur(gross_usd)}</div>'
             f'<div class="metric-label">Total Amount ({_cc} · ≈₹{gross_usd*_inr_rate:,.0f})</div></div>',
             unsafe_allow_html=True,
         )
     with _d2:
         st.markdown(
-            f'<div class="metric-card"><div class="metric-icon">📈</div>'
-            f'<div class="metric-value" style="color:#FFD700;">{_fmt_cur(net_rev_usd)}</div>'
-            f'<div class="metric-label">Net Revenue (82% Margin · {_cc})</div></div>',
+            f'<div class="metric-card" style="border-color:rgba(0,255,127,0.45);"><div class="metric-icon">📈</div>'
+            f'<div class="metric-value green-value">{_fmt_cur(net_rev_usd)}</div>'
+            f'<div class="metric-label">Net Profitable Revenue (82% Margin · {_cc})</div></div>',
             unsafe_allow_html=True,
         )
     with _d3:
         st.markdown(
-            f'<div class="metric-card"><div class="metric-icon">🥇</div>'
-            f'<div class="metric-value">{total_au_mg/1000.0:,.2f} g</div>'
-            f'<div class="metric-label">Gold + {total_ag_mg/1000.0:,.1f}g Silver</div></div>',
+            f'<div class="metric-card" style="border-color:rgba(0,255,127,0.45);"><div class="metric-icon">⚖️</div>'
+            f'<div class="metric-value green-value">{total_metals_kg:,.3f} kg</div>'
+            f'<div class="metric-label">Total Metals Weight (kg)</div></div>',
             unsafe_allow_html=True,
         )
     with _d4:
         st.markdown(
-            f'<div class="metric-card"><div class="metric-icon">🔶</div>'
-            f'<div class="metric-value" style="color:#00BFFF;">{total_cu_g/1000.0:,.1f} kg</div>'
-            f'<div class="metric-label">Copper + {total_pd_mg/1000.0:,.2f}g Pd</div></div>',
+            f'<div class="metric-card" style="border-color:rgba(0,255,127,0.45);"><div class="metric-icon">🥇</div>'
+            f'<div class="metric-value green-value">{(total_au_mg + total_ag_mg)/1_000_000.0:,.4f} kg</div>'
+            f'<div class="metric-label">Gold + Silver ({total_au_mg/1000.0:,.2f}g + {total_ag_mg/1000.0:,.1f}g)</div></div>',
             unsafe_allow_html=True,
         )
 
-    metal_rows = [
-        {"Metal / Element": "Gold (Au)", "Category": "Precious Metal", "Extracted Qty": f"{total_au_mg/1000.0:,.3f} g", f"Revenue ({_cc})": round(val_au * _crate, 2), "Present ₹ (INR)": round(val_au * _inr_rate, 2)},
-        {"Metal / Element": "Silver (Ag)", "Category": "Precious Metal", "Extracted Qty": f"{total_ag_mg/1000.0:,.2f} g", f"Revenue ({_cc})": round(val_ag * _crate, 2), "Present ₹ (INR)": round(val_ag * _inr_rate, 2)},
-        {"Metal / Element": "Copper (Cu)", "Category": "Base Conductive", "Extracted Qty": f"{total_cu_g/1000.0:,.2f} kg", f"Revenue ({_cc})": round(val_cu * _crate, 2), "Present ₹ (INR)": round(val_cu * _inr_rate, 2)},
-        {"Metal / Element": "Palladium (Pd)", "Category": "Platinum Group", "Extracted Qty": f"{total_pd_mg/1000.0:,.3f} g", f"Revenue ({_cc})": round(val_pd * _crate, 2), "Present ₹ (INR)": round(val_pd * _inr_rate, 2)},
-        {"Metal / Element": "Cobalt (Co)", "Category": "Critical Battery", "Extracted Qty": f"{total_co_g/1000.0:,.2f} kg", f"Revenue ({_cc})": round(val_co * _crate, 2), "Present ₹ (INR)": round(val_co * _inr_rate, 2)},
-        {"Metal / Element": "Tin (Sn)", "Category": "PCB Solder", "Extracted Qty": f"{total_sn_g/1000.0:,.2f} kg", f"Revenue ({_cc})": round(val_sn * _crate, 2), "Present ₹ (INR)": round(val_sn * _inr_rate, 2)},
-        {"Metal / Element": "Nickel (Ni)", "Category": "Shielding / Cathode", "Extracted Qty": f"{total_ni_g/1000.0:,.2f} kg", f"Revenue ({_cc})": round(val_ni * _crate, 2), "Present ₹ (INR)": round(val_ni * _inr_rate, 2)},
-        {"Metal / Element": "Aluminum (Al)", "Category": "Chassis / Heatsink", "Extracted Qty": f"{total_al_g/1000.0:,.2f} kg", f"Revenue ({_cc})": round(val_al * _crate, 2), "Present ₹ (INR)": round(val_al * _inr_rate, 2)},
-        {"Metal / Element": "Lithium (Li)", "Category": "Critical Battery", "Extracted Qty": f"{total_li_g/1000.0:,.2f} kg", f"Revenue ({_cc})": round(val_li * _crate, 2), "Present ₹ (INR)": round(val_li * _inr_rate, 2)},
+    _metal_specs = [
+        ("Gold (Au)", "Precious Metal", total_au_mg / 1_000_000.0, f"{total_au_mg/1000.0:,.3f} g", val_au),
+        ("Silver (Ag)", "Precious Metal", total_ag_mg / 1_000_000.0, f"{total_ag_mg/1000.0:,.2f} g", val_ag),
+        ("Copper (Cu)", "Base Conductive", total_cu_g / 1000.0, f"{total_cu_g:,.1f} g", val_cu),
+        ("Palladium (Pd)", "Platinum Group", total_pd_mg / 1_000_000.0, f"{total_pd_mg/1000.0:,.3f} g", val_pd),
+        ("Cobalt (Co)", "Critical Battery", total_co_g / 1000.0, f"{total_co_g:,.1f} g", val_co),
+        ("Tin (Sn)", "PCB Solder", total_sn_g / 1000.0, f"{total_sn_g:,.1f} g", val_sn),
+        ("Nickel (Ni)", "Shielding / Cathode", total_ni_g / 1000.0, f"{total_ni_g:,.1f} g", val_ni),
+        ("Aluminum (Al)", "Chassis / Heatsink", total_al_g / 1000.0, f"{total_al_g:,.1f} g", val_al),
+        ("Lithium (Li)", "Critical Battery", total_li_g / 1000.0, f"{total_li_g:,.1f} g", val_li),
     ]
+
+    # Render EVERY metal type ONE BY ONE in bright GREEN below dataset results
+    _green_rows_html = (
+        '<div style="background:linear-gradient(135deg,rgba(0,45,25,0.68),rgba(0,22,14,0.88));'
+        'border:1px solid #00FF7F;border-radius:14px;padding:16px 20px;margin:10px 0 14px 0;'
+        'box-shadow:0 0 22px rgba(0,255,127,0.14);">'
+        '<div style="color:#00FF7F;font-weight:800;font-size:.98rem;margin-bottom:10px;letter-spacing:.6px;">'
+        '💚 COMPLETE RECOVERED METALS BREAKDOWN (ONE BY ONE — KG VALUES IN GREEN)</div>'
+    )
+    metal_rows = []
+    for _idx_m, (_mname, _mcat, _m_kg, _m_g_txt, _m_usd) in enumerate(_metal_specs, 1):
+        _kg_fmt = f"{_m_kg:,.5f} kg" if _m_kg < 0.1 else f"{_m_kg:,.3f} kg"
+        _green_rows_html += (
+            f'<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;'
+            f'padding:7px 12px;margin:4px 0;border-left:4px solid #00FF7F;border-radius:6px;'
+            f'background:rgba(0,255,127,0.08);">'
+            f'<span style="color:#00FF7F;font-weight:700;font-size:.92rem;">{_idx_m}. {_mname} '
+            f'<span style="color:#6EE7B7;font-weight:500;font-size:.78rem;">({_mcat})</span></span>'
+            f'<span style="color:#00FF7F;font-weight:800;font-size:.94rem;">'
+            f'⚖️ {_kg_fmt} <span style="color:#86EFAC;font-weight:500;font-size:.78rem;">({_m_g_txt})</span> '
+            f'&nbsp;|&nbsp; {_fmt_cur(_m_usd)} <span style="color:#A7F3D0;font-weight:500;font-size:.78rem;">(₹{_m_usd*_inr_rate:,.0f})</span>'
+            f'</span></div>'
+        )
+        metal_rows.append({
+            "Metal / Element": _mname,
+            "Category": _mcat,
+            "Extracted Qty (kg)": round(_m_kg, 5),
+            "Extracted Qty": f"{_kg_fmt} ({_m_g_txt})",
+            f"Revenue ({_cc})": round(_m_usd * _crate, 2),
+            "Present ₹ (INR)": round(_m_usd * _inr_rate, 2),
+        })
+    _green_rows_html += (
+        f'<div style="margin-top:12px;padding:10px 14px;border-radius:8px;'
+        f'background:rgba(0,255,127,0.14);border:1px dashed #00FF7F;color:#00FF7F;font-weight:800;font-size:.92rem;">'
+        f'✅ Total Metals Extracted: {total_metals_kg:,.3f} kg &nbsp;|&nbsp; '
+        f'Total Gross Value: {_fmt_cur(gross_usd)} (₹{gross_usd*_inr_rate:,.0f}) &nbsp;|&nbsp; '
+        f'Final Net Revenue (82%): {_fmt_cur(net_rev_usd)} (₹{net_rev_usd*_inr_rate:,.0f})</div></div>'
+    )
+    st.markdown(_green_rows_html, unsafe_allow_html=True)
+
     with st.expander(f"💎 View Complete Dataset Metal Schedule & Revenue Statement ({n_rows:,} Records · {_cc} & ₹ INR)", expanded=False):
         st.dataframe(pd.DataFrame(metal_rows), use_container_width=True, hide_index=True)
         st.markdown(
@@ -2099,6 +2143,21 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     default_target = detect_target_column(df_raw.rename(columns=lambda c: str(c).strip()))
     target_idx = cols_clean_preview.index(default_target) if default_target in cols_clean_preview else 0
 
+    # ── STEP 1B (PEHLE): SHOW WHAT IS INSIDE THE DATASET BEFORE RESULTS ──
+    with st.container():
+        st.markdown('<div class="section-header">📦 STEP 1B: WHAT IS INSIDE YOUR DATASET (RAW CONTENTS &amp; PREVIEW FIRST)</div>', unsafe_allow_html=True)
+        _pv_cols_str = ", ".join(cols_clean_preview[:14]) + (" ..." if len(cols_clean_preview) > 14 else "")
+        _pv_cat_col = next((c for c in df_raw.columns if str(c).strip().lower() in ("device_category", "device_type", "category", "label", "pcb_type")), None)
+        _pv_cat_txt = ""
+        if _pv_cat_col is not None:
+            _vc_raw = df_raw[_pv_cat_col].dropna().astype(str).value_counts().head(5).to_dict()
+            _pv_cat_txt = " &nbsp;|&nbsp; **Contents:** " + ", ".join(f"`{k}` ({v:,})" for k, v in _vc_raw.items())
+        st.markdown(
+            f"**Dataset:** `{ds_name}` &nbsp;|&nbsp; **Total Rows:** `{len(df_raw):,}` &nbsp;|&nbsp; **Total Columns:** `{len(df_raw.columns)}`{_pv_cat_txt}"
+        )
+        st.caption(f"Detected Columns: {_pv_cols_str}")
+        st.dataframe(df_raw.head(12), use_container_width=True, hide_index=True, height=230)
+
     if st.session_state.get("auto_ds_transposed"):
         st.info("🔄 **Column-Oriented Matrix Detected & Auto-Transposed (Rows ↔ Columns)** so features & targets train seamlessly! You can toggle back anytime below.")
 
@@ -2206,7 +2265,6 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     st.success(
         f"✅ Dataset **`{res['dataset_name']}`** — Cleaning, Hybrid Preprocessing & ML Training completed in **{res['duration_s']}s**!"
     )
-    _render_hardware_domain_insights(res["df_clean"])
 
     # ── TOP SUMMARY KPI CARDS (STRICTLY REFLECTING SELECTED MODEL!) ──
     _card_style = "padding:14px 10px;"
@@ -2625,3 +2683,6 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
                 key=f"dl_md_bottom_g{gen}",
                 use_container_width=True,
             )
+
+    # ── FINAL SECTION AT BOTTOM: ALL EXTRACTED METALS ONE BY ONE IN GREEN + TOTAL AMOUNT & REVENUE ──
+    _render_hardware_domain_insights(res["df_clean"])

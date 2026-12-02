@@ -437,6 +437,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 एआई असिस्टेंट (चैट)',
         '📋 Audit Logs': '📋 ऑडिट लॉग्स',
         '📋 My Activity': '📋 मेरी गतिविधि एवं डेटाबेस',
+        '🗄️ Database': '🗄️ लाइव डेटाबेस (SQLite)',
         'ℹ️ About': 'ℹ️ परिचय और शिकायत',
     },
     'ur': {
@@ -452,6 +453,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 اے آئی اسسٹنٹ',
         '📋 Audit Logs': '📋 آڈٹ لاگز',
         '📋 My Activity': '📋 میری سرگرمی',
+        '🗄️ Database': '🗄️ لائیو ڈیٹا بیس',
         'ℹ️ About': 'ℹ️ تعارف اور شکایات',
     },
     'ar': {
@@ -467,6 +469,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 المساعد الذكي',
         '📋 Audit Logs': '📋 سجلات التدقيق',
         '📋 My Activity': '📋 نشاطي وسجلاتي',
+        '🗄️ Database': '🗄️ قاعدة البيانات الحية',
         'ℹ️ About': 'ℹ️ حول المنصة والشكاوى',
     },
     'es': {
@@ -482,6 +485,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 Asistente IA',
         '📋 Audit Logs': '📋 Registros de Auditoría',
         '📋 My Activity': '📋 Mi Actividad',
+        '🗄️ Database': '🗄️ Base de Datos en Vivo',
         'ℹ️ About': 'ℹ️ Acerca de y Cumplimiento',
     },
     'fr': {
@@ -497,6 +501,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 Assistant IA',
         '📋 Audit Logs': '📋 Journaux d\'Audit',
         '📋 My Activity': '📋 Mon Activité',
+        '🗄️ Database': '🗄️ Base de Données Live',
         'ℹ️ About': 'ℹ️ À Propos & Conformité',
     },
     'de': {
@@ -512,6 +517,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 KI-Assistent',
         '📋 Audit Logs': '📋 Audit-Protokolle',
         '📋 My Activity': '📋 Meine Aktivität',
+        '🗄️ Database': '🗄️ Live-Datenbank',
         'ℹ️ About': 'ℹ️ Info & Compliance',
     },
     'zh': {
@@ -527,6 +533,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 AI 智能助手',
         '📋 Audit Logs': '📋 审计日志',
         '📋 My Activity': '📋 我的活动记录',
+        '🗄️ Database': '🗄️ 实时数据库',
         'ℹ️ About': 'ℹ️ 关于与合规中心',
     },
     'ja': {
@@ -542,6 +549,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 AI アシスタント',
         '📋 Audit Logs': '📋 監査ログ',
         '📋 My Activity': '📋 アクティビティ履歴',
+        '🗄️ Database': '🗄️ ライブデータベース',
         'ℹ️ About': 'ℹ️ 概要・コンプライアンス',
     },
     'ru': {
@@ -557,6 +565,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 ИИ-ассистент',
         '📋 Audit Logs': '📋 Журнал аудита',
         '📋 My Activity': '📋 Моя активность',
+        '🗄️ Database': '🗄️ База данных',
         'ℹ️ About': 'ℹ️ О системе и жалобы',
     },
     'pt': {
@@ -572,6 +581,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 Assistente IA',
         '📋 Audit Logs': '📋 Logs de Auditoria',
         '📋 My Activity': '📋 Minha Atividade',
+        '🗄️ Database': '🗄️ Banco de Dados ao Vivo',
         'ℹ️ About': 'ℹ️ Sobre e Conformidade',
     },
     'bn': {
@@ -587,6 +597,7 @@ NAV_LABELS: Dict[str, Dict[str, str]] = {
         '💬 AI Assistant': '💬 এআই অ্যাসিস্ট্যান্ট',
         '📋 Audit Logs': '📋 অডিট লগ',
         '📋 My Activity': '📋 আমার কার্যক্রম',
+        '🗄️ Database': '🗄️ লাইভ ডাটাবেস',
         'ℹ️ About': 'ℹ️ পরিচিতি ও অভিযোগ',
     },
 }

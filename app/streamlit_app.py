@@ -1341,7 +1341,7 @@ def chatbot_respond(query):
     return f"🤔 Interesting question! I'm specialized in **e-waste recycling**.\n\n### 💡 Try asking me about:\n• Any **device** — phone, laptop, TV, printer...\n• **Safety** — how to handle e-waste safely\n• **Materials** — gold, silver, copper values\n• **Where** to recycle near you\n• **Laws** — e-waste regulations in India\n• **Battery** — handling & disposal\n• **Data privacy** — wipe before recycling\n• **DIY projects** — reuse old devices\n• **Environment** — impact of e-waste\n• **Our AI models** — ML technology used\n\n**I can answer 20+ topics! Just ask! 🚀**"
 
 # ═══════════════════════════════════════════
-# SESSION STATE
+# SESSION STATE & FULL-APP RUNTIME I18N HOOK
 # ═══════════════════════════════════════════
 for k, v in {'logged_in':False, 'role':None, 'chat_messages':[], 'chatbot_device':None, 'app_jurisdiction':'India', 'app_lang':'en', 'app_curr':'USD'}.items():
     if k not in st.session_state: st.session_state[k] = v
@@ -1349,6 +1349,13 @@ if 'user_profile' not in st.session_state:
     st.session_state.user_profile = {}
 if not st.session_state.chat_messages:
     st.session_state.chat_messages = [{"role":"assistant","content":"👋 **Namaste! I'm your E-Waste AI Assistant.**\n\n📸 **Upload Photos** or 🎬 **Videos** of e-waste items!\n🔍 Identify devices | 💰 Material values | ♻️ Recovery steps\n⚠️ Safety tips | 🌍 Eco impact | 📍 Find recyclers\n\n**Upload a file or type your question below!**"}]
+
+try:
+    from src.st_i18n_runtime import patch_streamlit_for_i18n, apply_rtl_if_needed
+    patch_streamlit_for_i18n(st, lambda: st.session_state.get("app_lang", "en"))
+    apply_rtl_if_needed(st, st.session_state.get("app_lang", "en"))
+except Exception:
+    pass
 
 # ═══════════════════════════════════════════
 # SIDEBAR
@@ -1489,6 +1496,7 @@ with st.sidebar:
                 "⚠️ Safety & Hazards": "safety",
                 "💬 AI Assistant": "chatbot",
                 "📋 Audit Logs": "history",
+                "🗄️ Database": "database",
                 "ℹ️ About": "about"
             }
         else:
@@ -1504,6 +1512,7 @@ with st.sidebar:
                 "⚠️ Safety & Hazards": "safety",
                 "💬 AI Assistant": "chatbot",
                 "📋 My Activity": "history",
+                "🗄️ Database": "database",
                 "ℹ️ About": "about"
             }
 
@@ -2585,8 +2594,8 @@ if page_id == "home":
 
     _db_b1, _db_b2 = st.columns(2)
     with _db_b1:
-        if st.button("🗄️ Open Enterprise SQL Terminal & 50K/1L DB", use_container_width=True, key="dash_btn_open_db"):
-            st.session_state.current_page = "📂 Enterprise Dataset"
+        if st.button("🗄️ Open Live SQLite Database & SQL Console", use_container_width=True, key="dash_btn_open_db"):
+            st.session_state.current_page = "🗄️ Database"
             st.rerun()
     with _db_b2:
         if st.button("🔐 View All My Saved DB Vault Records", use_container_width=True, key="dash_btn_open_vault"):
@@ -3756,6 +3765,11 @@ elif page_id == "datasets":
                 st.session_state["prep_ds_csv_bytes"] = _fdf.head(100000).to_csv(index=False).encode("utf-8")
             if st.session_state.get("prep_ds_csv_bytes"):
                 st.download_button("📥 DOWNLOAD FILTERED DATASET (CSV)", st.session_state["prep_ds_csv_bytes"], "ewaste_filtered_dataset.csv", "text/csv", use_container_width=True)
+            try:
+                from app.auto_ml_pipeline import _render_hardware_domain_insights
+                _render_hardware_domain_insights(_fdf)
+            except Exception:
+                pass
 
     with ds_tab2:
         _k_code, _k_sym, _k_rate = curr_cfg()
@@ -4000,6 +4014,134 @@ elif page_id == "safety":
     for _pi, (_pn, _ps, _pu) in enumerate(_ppe_items):
         with _ppe_cols[_pi]:
             st.markdown(f'<div class="metric-card" style="text-align:center;padding:12px 6px;"><div style="color:#FFD700;font-size:.78rem;font-weight:700;">{_pn}</div><div style="color:#888;font-size:.62rem;margin-top:3px;">{_ps}</div><div style="color:#555;font-size:.58rem;margin-top:2px;">{_pu}</div></div>', unsafe_allow_html=True)
+
+# ═══ LIVE DATABASE EXPLORER & PERMANENT SQLITE VAULT (RIGHT BEFORE ABOUT) ═══
+elif page_id == "database":
+    st.markdown('<h1 class="glow-title" style="font-size:2.45rem;">🗄️ LIVE SQLITE DATABASE &amp; VAULT EXPLORER</h1>', unsafe_allow_html=True)
+    st.markdown('<p style="text-align:center;color:#888;">Direct Connected View of Enterprise Inventory (50K/1L), Motherboard Catalog (130 Boards), Live Metals Prices, Activity Feed &amp; Saved App Records</p>', unsafe_allow_html=True)
+    st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
+
+    _db_main_st = get_cached_db_stats(ENTERPRISE_DB_PATH)
+    _ent_mb = float(_db_main_st.get("size_mb", 0.0))
+    _hist_db_p = DB_PATH if "DB_PATH" in globals() else os.path.join(BASE_DIR, "data", "ewaste_history.db")
+    _hist_kb = round(os.path.getsize(_hist_db_p) / 1024, 1) if os.path.exists(_hist_db_p) else 0.0
+
+    _db_k1, _db_k2, _db_k3, _db_k4 = st.columns(4)
+    with _db_k1:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">💾</div><div class="metric-value green-value">{_ent_mb:.2f} MB</div><div class="metric-label">Enterprise DB Size ({len(_db_main_st.get("tables", []))} Tables)</div></div>', unsafe_allow_html=True)
+    with _db_k2:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">📦</div><div class="metric-value">{int(_db_main_st.get("inventory_rows", 0)):,}</div><div class="metric-label">Inventory Rows Stored</div></div>', unsafe_allow_html=True)
+    with _db_k3:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">🔬</div><div class="metric-value" style="color:#FFD700;">{int(_db_main_st.get("pcb_rows", 0)):,} / {int(_db_main_st.get("logs_rows", 0)):,}</div><div class="metric-label">PCB Specs &amp; Industrial Logs</div></div>', unsafe_allow_html=True)
+    with _db_k4:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">🔐</div><div class="metric-value" style="color:#00BFFF;">{int(_db_main_st.get("vault_rows", 0)):,}</div><div class="metric-label">Saved User Vault Records</div></div>', unsafe_allow_html=True)
+
+    _db_tab_browse, _db_tab_vault, _db_tab_sql = st.tabs([
+        "📋 Browse All Database Tables",
+        "🔐 Permanent Saved App Records",
+        "⚡ Live SQL Query Terminal",
+    ])
+
+    with _db_tab_browse:
+        _db_source_pick = st.radio(
+            "Select Database Engine:",
+            ["Enterprise Relational DB (data/ewaste_enterprise.db)", "History & Session DB (data/ewaste_history.db)"],
+            horizontal=True,
+            key="db_page_engine_radio",
+        )
+        _active_db_path = ENTERPRISE_DB_PATH if _db_source_pick.startswith("Enterprise") else _hist_db_p
+        if os.path.exists(_active_db_path):
+            try:
+                _conn_b = sqlite3.connect(_active_db_path)
+                _all_tbls = [r[0] for r in _conn_b.execute("SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence' ORDER BY name").fetchall()]
+                if _all_tbls:
+                    _tb_c1, _tb_c2 = st.columns([2, 1])
+                    with _tb_c1:
+                        _sel_db_tbl = st.selectbox("Select Database Table to View:", _all_tbls, index=0, key="db_page_tbl_picker")
+                    with _tb_c2:
+                        _row_lim = st.selectbox("Rows to Display:", [100, 250, 500, 1000], index=0, key="db_page_row_lim")
+                    _tot_cnt = _conn_b.execute(f'SELECT COUNT(*) FROM "{_sel_db_tbl}"').fetchone()[0]
+                    _tbl_df = pd.read_sql_query(f'SELECT * FROM "{_sel_db_tbl}" ORDER BY rowid DESC LIMIT {int(_row_lim)}', _conn_b)
+                    st.markdown(f"**Table `{_sel_db_tbl}` — `{_tot_cnt:,}` total records stored permanently (showing {len(_tbl_df):,} rows):**")
+                    _tbl_search = st.text_input("🔍 Filter Table Rows:", placeholder="Search by brand, category, metal, ticket ID...", key="db_page_search")
+                    if _tbl_search.strip() and not _tbl_df.empty:
+                        _m = _tbl_df.astype(str).apply(lambda col: col.str.contains(_tbl_search.strip(), case=False, na=False)).any(axis=1)
+                        _tbl_df = _tbl_df[_m]
+                    st.dataframe(_tbl_df, use_container_width=True, hide_index=True, height=380)
+                    _dl_b1, _dl_b2 = st.columns(2)
+                    with _dl_b1:
+                        st.download_button(
+                            f"📥 Download `{_sel_db_tbl}` as CSV",
+                            data=_tbl_df.to_csv(index=False).encode("utf-8"),
+                            file_name=f"{_sel_db_tbl}_export.csv",
+                            mime="text/csv",
+                            key="db_page_dl_tbl_csv",
+                            use_container_width=True,
+                        )
+                    with _dl_b2:
+                        with open(_active_db_path, "rb") as _raw_dbf:
+                            st.download_button(
+                                "💾 Download Complete SQLite Database (.db)",
+                                data=_raw_dbf.read(),
+                                file_name=os.path.basename(_active_db_path),
+                                mime="application/octet-stream",
+                                key="db_page_dl_raw_db",
+                                use_container_width=True,
+                            )
+                else:
+                    st.info("No tables found in selected database yet.")
+                _conn_b.close()
+            except Exception as _dbe:
+                st.error(f"Database read error: {_dbe}")
+        else:
+            st.warning("Database file not initialized yet.")
+
+    with _db_tab_vault:
+        st.markdown('<div class="section-header">🔐 SAVED APP RECORDS &amp; HISTORY VAULT</div>', unsafe_allow_html=True)
+        _v_choice = st.selectbox("Select Saved Records Vault:", list(VAULT_TABLES.keys()), format_func=lambda k: VAULT_TABLES[k], key="db_page_vault_sel")
+        _v_df = load_db_table(_v_choice, limit=500)
+        if not _v_df.empty:
+            st.success(f"✅ Loaded **{len(_v_df):,}** permanent records from `{_v_choice}`")
+            st.dataframe(_v_df, use_container_width=True, hide_index=True, height=360)
+            st.download_button(
+                f"📥 Export `{_v_choice}` CSV",
+                data=_v_df.to_csv(index=False).encode("utf-8"),
+                file_name=f"{_v_choice}_records.csv",
+                mime="text/csv",
+                key="db_page_dl_vault_csv",
+                use_container_width=True,
+            )
+        else:
+            st.info(f"Table `{_v_choice}` has no saved user records yet — any Scan, ML Run, Intake, Pickup, ROI Forecast or Complaint automatically saves here.")
+
+    with _db_tab_sql:
+        st.markdown('<div class="section-header">⚡ LIVE SQL QUERY TERMINAL</div>', unsafe_allow_html=True)
+        _sql_presets = [
+            "Custom Query",
+            "SELECT * FROM motherboard_hardware_catalog LIMIT 100",
+            "SELECT material, symbol, unit, price_usd, price_inr, source FROM material_prices ORDER BY price_usd DESC",
+            "SELECT device_category, COUNT(*) as total_units, ROUND(AVG(total_recovery_value_usd), 2) as avg_value_usd FROM ewaste_inventory GROUP BY device_category ORDER BY total_units DESC",
+            "SELECT * FROM saved_scans ORDER BY id DESC LIMIT 50",
+            "SELECT * FROM saved_ml_models ORDER BY id DESC LIMIT 50",
+            "SELECT * FROM user_activity_log ORDER BY id DESC LIMIT 100",
+        ]
+        _sql_sel = st.selectbox("💡 Load Pre-Built Query Preset:", _sql_presets, index=1, key="db_page_sql_preset")
+        _sql_txt = st.text_area("SQL Query Input (SELECT statements only):", value=_sql_presets[1] if _sql_sel == "Custom Query" else _sql_sel, height=95, key="db_page_sql_input")
+        if st.button("🚀 Execute SQL Query", use_container_width=True, key="db_page_run_sql"):
+            _csql = _sql_txt.strip()
+            if _csql.upper().startswith(("SELECT", "PRAGMA", "EXPLAIN")):
+                try:
+                    _c_sql = sqlite3.connect(ENTERPRISE_DB_PATH)
+                    _res_df = pd.read_sql_query(_csql, _c_sql)
+                    _c_sql.close()
+                    log_user_activity("Database", "Executed SQL Query", "SQLite DB", f"Returned {len(_res_df):,} rows")
+                    st.success(f"✅ Query successful: **{len(_res_df):,} rows returned**")
+                    st.dataframe(_res_df, use_container_width=True, hide_index=True)
+                except Exception as _sqe:
+                    st.error(f"SQL Error: {_sqe}")
+            else:
+                st.warning("⚠️ For security, only SELECT / PRAGMA / EXPLAIN queries are permitted.")
+
 
 # ═══ ABOUT + MERGED COMPLIANCE HUB & COMPLAINT PORTAL ═══
 elif page_id == "about":

@@ -732,3 +732,83 @@ def test_expanded_db_comparison_canonical_conversion_and_express_metals():
     assert len(res_fast["train"]["leaderboard"]) == 8
     assert res_fast["duration_s"] < 5.0
 
+
+def test_database_nav_before_about_green_metals_and_full_hindi_ui():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    [b for b in at.button if b.key == "btn_guest_main"][0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # 1. Verify "🗄️ Database" is placed RIGHT BEFORE "ℹ️ About" in sidebar navigation
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    opts = list(nav_radio.options)
+    assert "🗄️ Database" in opts and "ℹ️ About" in opts
+    assert opts.index("🗄️ Database") == opts.index("ℹ️ About") - 1
+
+    # Verify Dashboard preserves classic gold ECORECLAIM AI box without USN / hero_badge
+    dash_html = "\n".join(m.value for m in at.markdown)
+    assert "ECORECLAIM AI" in dash_html and "Azhar" in dash_html and "Dr. Nisha S Amin" in dash_html
+    assert "ENTERPRISE AI COMMAND TELEMETRY" not in dash_html
+
+    # 2. Click "🗄️ Database" page and execute SQL query cleanly
+    nav_radio.set_value("🗄️ Database")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    db_html = "\n".join(m.value for m in at.markdown)
+    assert "LIVE SQLITE DATABASE" in db_html
+    sql_btn = [b for b in at.button if b.key == "db_page_run_sql"][0]
+    sql_btn.click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # 3. Open Upload & Auto-Train Dataset -> confirm Dataset Preview FIRST -> Result SECOND -> Green Metals (kg) FINAL
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📤 Upload & Auto-Train Dataset")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    src_radio = [r for r in at.radio if r.key == "auto_ds_src_mode"][0]
+    src_radio.set_value("⚡ Built-in E-Waste / PCB Dataset")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    load_btn = [b for b in at.button if b.key == "btn_auto_load_builtin"][0]
+    load_btn.click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    ds_full_html = "\n".join(m.value for m in at.markdown)
+    pos_what = ds_full_html.find("WHAT IS INSIDE YOUR DATASET")
+    pos_res = ds_full_html.find("FULL AUTOMATIC PIPELINE RESULTS")
+    pos_green = ds_full_html.find("COMPLETE RECOVERED METALS BREAKDOWN")
+    assert pos_what != -1 and pos_res != -1 and pos_green != -1
+    assert pos_what < pos_res < pos_green
+    assert "#00FF7F" in ds_full_html and "Gold (Au)" in ds_full_html and "kg" in ds_full_html
+
+    # 4. Switch Language to Hindi ('hi') and verify full-app translation (Dashboard, Nav, Auto-Train, Recovery)
+    lang_sel = [s for s in at.selectbox if s.key == "sb_language_picker"][0]
+    lang_sel.set_value("hi")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["app_lang"] == "hi"
+    hi_ds_html = "\n".join(m.value for m in at.markdown)
+    # Confirm English headings actually translated to Devanagari Hindi AND green color metals kept!
+    assert "डेटासेट" in hi_ds_html and "#00FF7F" in hi_ds_html
+    assert ("सोना" in hi_ds_html or "गोल्ड" in hi_ds_html or "Gold (Au)" in hi_ds_html)
+
+    nav_hi = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    hi_opts = list(nav_hi.options)
+    db_idx = [i for i, o in enumerate(hi_opts) if o.startswith("🗄️")][0]
+    ab_idx = [i for i, o in enumerate(hi_opts) if o.startswith("ℹ️")][0]
+    assert db_idx == ab_idx - 1
+
+    nav_hi.set_value(hi_opts[0])  # Hindi Command Center / Dashboard
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    hi_home = "\n".join(m.value for m in at.markdown)
+    assert "ECORECLAIM AI" in hi_home and "Azhar" in hi_home and "Dr. Nisha S Amin" in hi_home
+    assert "डैशबोर्ड" in hi_home and ("वर्गीकरण" in hi_home or "क्लासिफिकेशन" in hi_home)
+
+
