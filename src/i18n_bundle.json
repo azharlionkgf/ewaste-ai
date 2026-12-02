@@ -1170,7 +1170,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "ट्रैकिंग आईडी के साथ डिवाइस बैच रजिस्टर करता है और हर स्कैन, ट्रेनिंग रन, पिकअप और शिकायत को व्यवस्थित रूप से लॉग करता है.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "रिसाइक्लिंग ऑपरेशंस के लिए निवेशक-तैयार रिपोर्ट्स के साथ कई महीनों के राजस्व और CO₂ बचत का अनुमान लगाता है।",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "प्रत्येक सामग्री पर IEEE/UNEP अर्बन माइनिंग डेटा के अनुसार वास्तविक गोल्ड/सिल्वर/कॉपर/पैलेडियम बेंचमार्क लागू करता है।",
-  "Upload Photos or Videos of e-waste items!": "ई-वेस्ट आइटम्स के फोटो या वीडियो अपलोड करें!"
+  "Upload Photos or Videos of e-waste items!": "ई-वेस्ट आइटम्स के फोटो या वीडियो अपलोड करें!",
+  "PRESENT METAL RATES": "वर्तमान धातु दरें",
+  "REGIONAL & COUNTRY SETTINGS": "क्षेत्रीय और देश सेटिंग्स",
+  "DATASET SCALE (RECORDS)": "डेटासेट स्केल (रिकॉर्ड्स)",
+  "UPLOAD & AUTO-TRAIN DATASET": "डेटासेट अपलोड और ऑटो-ट्रेन करें"
  },
  "ur": {
   "! Logged in with Gmail!": "Gmail کے ساتھ لاگ ان ہو گئے!",
@@ -2343,7 +2347,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "ڈیوائس بیجز کو ٹریکنگ IDs کے ساتھ رجسٹر کرتا ہے اور ہر اسکین، ٹریننگ رن، پک اپ اور شکایت کو صاف ستھرا لاگ کرتا ہے۔",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "ری سائیکلنگ آپریشنز کے لیے سرمایہ کاروں کے لیے تیار رپورٹوں کے ساتھ کثیر ماہ کی آمدنی اور CO₂ کی بچت کا تخمینہ لگاتا ہے۔",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "IEEE/UNEP اربن مائننگ کے ڈیٹا کے مطابق ہر مواد پر اصل گولڈ/سلور/کاپر/پ্যালেডিয়াম کے بینچ مارکس لاگو کرتا ہے۔",
-  "Upload Photos or Videos of e-waste items!": "ای-ویسٹ آئٹمز کی تصاویر یا ویڈیوز اپ لوڈ کریں!"
+  "Upload Photos or Videos of e-waste items!": "ای-ویسٹ آئٹمز کی تصاویر یا ویڈیوز اپ لوڈ کریں!",
+  "PRESENT METAL RATES": "موجودہ دھاتی ریٹس",
+  "REGIONAL & COUNTRY SETTINGS": "علاقائی اور ملکی ترتیبات",
+  "DATASET SCALE (RECORDS)": "ڈیٹا سیٹ کا پیمانہ (ریکارڈز)",
+  "UPLOAD & AUTO-TRAIN DATASET": "ڈیٹا سیٹ اپ لوڈ اور آٹو ٹرین کریں"
  },
  "ar": {
   "! Logged in with Gmail!": "! تم تسجيل الدخول باستخدام Gmail!",
@@ -3516,7 +3524,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "تسجيل دفعات الأجهزة بمعرفات التتبع وتثبيت كل عملية مسح، وتدريب، واستلام، وشكاوي بدقة.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "توقع الإيرادات لعدة أشهر وتوفير ثاني أكسيد الكربون لعمليات إعادة التدوير من خلال تقارير جاهزة للمستثمرين.",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "تطبيق معايير الذهب/الفضة/النحاس/البلاديوم الحقيقية وفقاً لبيانات التعدين الحضري الصادرة عن IEEE/UNEP على كل مادة.",
-  "Upload Photos or Videos of e-waste items!": "قم بتحميل صور أو مقاطع فيديو لعناصر النفايات الإلكترونية!"
+  "Upload Photos or Videos of e-waste items!": "قم بتحميل صور أو مقاطع فيديو لعناصر النفايات الإلكترونية!",
+  "PRESENT METAL RATES": "أسعار المعادن الحالية",
+  "REGIONAL & COUNTRY SETTINGS": "إعدادات المنطقة والدولة",
+  "DATASET SCALE (RECORDS)": "حجم مجموعة البيانات (السجلات)",
+  "UPLOAD & AUTO-TRAIN DATASET": "رفع وتدريب مجموعة البيانات تلقائياً"
  },
  "es": {
   "EV Collection Van": "Vehículo de recolección EV",
@@ -4689,7 +4701,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "Registra lotes de dispositivos con ID de seguimiento y registra ordenadamente cada escaneo, ejecución de entrenamiento, recogida y reclamación.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "Proyecta ingresos a varios meses y ahorros de CO₂ para operaciones de reciclaje con informes listos para inversores.",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "Aplica puntos de referencia reales de oro/plata/cobre/paladio según los datos de minería urbana de IEEE/UNEP a cada material.",
-  "Upload Photos or Videos of e-waste items!": "¡Sube fotos o vídeos de artículos de basura electrónica!"
+  "Upload Photos or Videos of e-waste items!": "¡Sube fotos o vídeos de artículos de basura electrónica!",
+  "PRESENT METAL RATES": "COTIZACIONES DE METALES ACTUALES",
+  "REGIONAL & COUNTRY SETTINGS": "CONFIGURACIÓN REGIONAL Y DE PAÍS",
+  "DATASET SCALE (RECORDS)": "ESCALA DEL CONJUNTO DE DATOS (REGISTROS)",
+  "UPLOAD & AUTO-TRAIN DATASET": "SUBIR Y ENTRENAR DATOS AUTOMÁTICAMENTE"
  },
  "fr": {
   "! Logged in with Gmail!": "! Connecté avec Gmail !",
@@ -5862,7 +5878,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "Enregistre les lots d'appareils avec des identifiants de suivi et journalise proprement chaque analyse, entraînement, collecte et réclamation.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "Projette les revenus sur plusieurs mois et les économies de CO₂ pour les opérations de recyclage avec des rapports prêts pour les investisseurs.",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "Applique les indices de référence réels pour l'Or, l'Argent, le Cuivre et le Palladium selon les données d'extraction urbaine de l'IEEE/PNUE à chaque matériau.",
-  "Upload Photos or Videos of e-waste items!": "Téléchargez des photos ou des vidéos de DEEE !"
+  "Upload Photos or Videos of e-waste items!": "Téléchargez des photos ou des vidéos de DEEE !",
+  "PRESENT METAL RATES": "COURS DES MÉTAUX ACTUELS",
+  "REGIONAL & COUNTRY SETTINGS": "PARAMÈTRES RÉGIONAUX ET PAYS",
+  "DATASET SCALE (RECORDS)": "ÉCHELLE DU JEU DE DONNÉES (ENREGISTREMENTS)",
+  "UPLOAD & AUTO-TRAIN DATASET": "TÉLÉCHARGER ET ENTRAÎNER AUTOMATIQUEMENT LE JEU DE DONNÉES"
  },
  "de": {
   "! Logged in with Gmail!": "! Mit Gmail angemeldet!",
@@ -7035,7 +7055,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "Registriert Gerätechargen mit Tracking-IDs und protokolliert jeden Scan, Trainingslauf, jede Abholung und Beschwerde lückenlos.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "Prognostiziert mehrmonatige Umsätze und CO₂-Einsparungen für Recyclingvorgänge mit investorenbereiten Berichten.",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "Wendet reale Gold-/Silber-/Kupfer-/Palladium-Benchmarks gemäß IEEE/UNEP-Stadtabbaudaten auf jedes Material an.",
-  "Upload Photos or Videos of e-waste items!": "Fotos oder Videos von Elektroschrott hochladen!"
+  "Upload Photos or Videos of e-waste items!": "Fotos oder Videos von Elektroschrott hochladen!",
+  "PRESENT METAL RATES": "AKTUELLE METALLPREISE",
+  "REGIONAL & COUNTRY SETTINGS": "REGIONALE & LÄNDEREINSTELLUNGEN",
+  "DATASET SCALE (RECORDS)": "DATENSATZGRÖSSE (DATENSÄTZE)",
+  "UPLOAD & AUTO-TRAIN DATASET": "DATENSATZ HOCHLADEN & AUTOMATISCH TRAINIEREN"
  },
  "zh": {
   "Category Column": "类别列",
@@ -8208,7 +8232,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "通过追踪 ID 注册设备批次，并清晰记录每一次扫描、训练运行、取件和投诉。",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "为回收业务预测数月的收入和 CO₂ 节约量，并生成可用于投资者的报告。",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "根据 IEEE/UNEP 城市采矿数据，将真实的金/银/铜/钯基准价应用于每种材料。",
-  "Upload Photos or Videos of e-waste items!": "上传电子废物物品的照片或视频！"
+  "Upload Photos or Videos of e-waste items!": "上传电子废物物品的照片或视频！",
+  "PRESENT METAL RATES": "当前金属价格",
+  "REGIONAL & COUNTRY SETTINGS": "区域与国家设置",
+  "DATASET SCALE (RECORDS)": "数据集规模（记录数）",
+  "UPLOAD & AUTO-TRAIN DATASET": "上传并自动训练数据集"
  },
  "ja": {
   "Recommended Recovery": "推奨される回収",
@@ -9381,7 +9409,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "トラッキングIDでデバイスのバッチを登録し、すべてのスキャン、トレーニング実行、回収、苦情を綺麗に記録します。",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "リサイクル事業における数か月先の収益とCO₂削減量を予測し、投資家向けのレポートを作成します。",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "IEEE/UNEPの都市鉱山データに基づき、金・銀・銅・パラジウムの実際のベンチマークを各素材に適用します。",
-  "Upload Photos or Videos of e-waste items!": "電子廃棄物の写真や動画をアップロードしてください！"
+  "Upload Photos or Videos of e-waste items!": "電子廃棄物の写真や動画をアップロードしてください！",
+  "PRESENT METAL RATES": "金属価格の現在値",
+  "REGIONAL & COUNTRY SETTINGS": "地域および国・地域の設定",
+  "DATASET SCALE (RECORDS)": "データセットの規模（レコード数）",
+  "UPLOAD & AUTO-TRAIN DATASET": "データセットのアップロードと自動トレーニング"
  },
  "ru": {
   "Category Column": "Столбец категорий",
@@ -10554,7 +10586,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "Регистрирует партии устройств с Идентификаторами отслеживания и аккуратно фиксирует каждое сканирование, запуск обучения, вывоз и жалобу.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "Прогнозирует многомесячную выручку и сокращение выбросов CO₂ для предприятий по переработке с отчетами для инвесторов.",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "Применяет актуальные стандарты цен на золото/серебро/медь/палладий по данным городской добычи IEEE/UNEP к каждому материалу.",
-  "Upload Photos or Videos of e-waste items!": "Загрузите фото или видео электронных отходов!"
+  "Upload Photos or Videos of e-waste items!": "Загрузите фото или видео электронных отходов!",
+  "PRESENT METAL RATES": "АКТУАЛЬНЫЕ ЦЕНЫ НА МЕТАЛЛ",
+  "REGIONAL & COUNTRY SETTINGS": "РЕГИОНАЛЬНЫЕ НАСТРОЙКИ И СТРАНА",
+  "DATASET SCALE (RECORDS)": "МАСШТАБ НАБОРА ДАННЫХ (ЗАПИСЕЙ)",
+  "UPLOAD & AUTO-TRAIN DATASET": "ЗАГРУЗКА И АВТООБУЧЕНИЕ НАБОРА ДАННЫХ"
  },
  "pt": {
   "! Logged in with Gmail!": "! Sessão iniciada com o Gmail!",
@@ -11727,7 +11763,11 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "Regista lotes de dispositivos com IDs de Rastreio e regista limpidamente cada leitura, execução de treino, recolha e reclamação.",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "Projeta receitas e poupanças de CO₂ a vários meses para operações de reciclagem com relatórios prontos para investidores.",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "Aplica cotações reais de Ouro/Prata/Cobre/Paládio por dados de mineração urbana IEEE/UNEP a cada material.",
-  "Upload Photos or Videos of e-waste items!": "Carregue Fotos ou Vídeos de itens de lixo eletrónico!"
+  "Upload Photos or Videos of e-waste items!": "Carregue Fotos ou Vídeos de itens de lixo eletrónico!",
+  "PRESENT METAL RATES": "VALORES ATUAIS DE METAIS",
+  "REGIONAL & COUNTRY SETTINGS": "DEFINIÇÕES REGIONAIS E DE PAÍS",
+  "DATASET SCALE (RECORDS)": "ESCALA DO CONJUNTO DE DADOS (REGISTROS)",
+  "UPLOAD & AUTO-TRAIN DATASET": "CARREGAR E TREINAR CONJUNTO DE DADOS AUTOMATICAMENTE"
  },
  "bn": {
   "Category Column": "ক্যাটাগরি কলাম",
@@ -12900,6 +12940,10 @@
   "Registers device batches with Tracking IDs and logs every scan, training run, pickup, and complaint cleanly.": "ট্র্যাকিং আইডি সহ ডিভাইসের ব্যাচ রেজিস্টার করে এবং প্রতিটি স্ক্যান, ট্রেনিং রান, পিকআপ ও অভিযোগ সুচারুভাবে লগ করে।",
   "Projects multi-month revenue and CO₂ savings for recycling operations with investor-ready reports.": "বিনিয়োগকারী-প্রস্তুত রিপোর্টের সাথে রিসাইক্লিং অপারেশনের জন্য বহু-মাসের রাজস্ব এবং CO₂ সাশ্রয় প্রজেক্ট করে।",
   "Applies real Gold/Silver/Copper/Palladium benchmarks per IEEE/UNEP urban mining data to every material.": "প্রতিটি উপাদানে IEEE/UNEP আরবান মাইনিং ডেটা প্রতি প্রকৃত সোনা/রুপা/তামা/প্যালেডিয়াম বেঞ্চমার্ক প্রয়োগ করে।",
-  "Upload Photos or Videos of e-waste items!": "ই-বর্জ্য আইটেমের ছবি বা ভিডিও আপলোড করুন!"
+  "Upload Photos or Videos of e-waste items!": "ই-বর্জ্য আইটেমের ছবি বা ভিডিও আপলোড করুন!",
+  "PRESENT METAL RATES": "বর্তমান ধাতুর দর",
+  "REGIONAL & COUNTRY SETTINGS": "আঞ্চলিক এবং দেশের সেটিংস",
+  "DATASET SCALE (RECORDS)": "ডেটাসেটের পরিসর (রেকর্ড)",
+  "UPLOAD & AUTO-TRAIN DATASET": "ডেটাসেট আপলোড এবং অটো-ট্রেন করুন"
  }
 }

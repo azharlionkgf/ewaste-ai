@@ -136,16 +136,53 @@ GLOBAL_COUNTRIES = {
     'Australia': {'code': 'AU', 'flag': '🇦🇺', 'default_lang': 'en', 'default_curr': 'AUD', 'region': 'Oceania'},
     'Global / Other': {'code': 'GL', 'flag': '🌐', 'default_lang': 'en', 'default_curr': 'USD', 'region': 'International'}
 }
+import importlib as _imp
+_EN_KEY_DEFAULTS = {
+    'dash_title': '🏠 DASHBOARD',
+    'classifications': 'Classifications',
+    'ml_models': 'ML Models',
+    'dataset_rows': 'Dataset Rows',
+    'accuracy': 'Accuracy',
+    'quick_start': '⚡ QUICK START — WHAT WOULD YOU LIKE TO DO?',
+    'id_item_t': 'Identify an Item',
+    'id_item_d': 'Upload a photo or video of your device/PCB for full parts, brand, weight & metal valuation.',
+    'btn_classify_img': '📸 Classify Image / Video',
+    'up_train_t': 'Upload & Auto-Train',
+    'up_train_d': 'Upload ANY CSV, Excel, JSON, SQLite, ZIP or Images — auto-converts & trains within a second.',
+    'btn_open_auto': '📤 Open Auto-Train Pipeline',
+    'ask_ai_t': 'Ask ChatGPT-Grade AI',
+    'ask_ai_d': 'Chat in ANY language (Hindi, Hinglish, English, Arabic, etc.) for instant expert answers.',
+    'btn_chat_ai': '💬 Chat with AI',
+    'our_6_models': '🤖 OUR 6 TRAINED ML MODELS',
+    'cat_dist': '📊 CATEGORY DISTRIBUTION',
+    'recent_act': '📋 RECENT ACTIVITY (ALL MODULES)',
+    'connected_db': '🗄️ CONNECTED LIVE ENTERPRISE SQLITE DATABASE',
+    'regional_hdr': '🌐 REGIONAL & COUNTRY SETTINGS',
+    'dataset_scale_hdr': '📊 DATASET SCALE (RECORDS)',
+    'status_hdr': '⚙️ STATUS',
+    'btn_logout': '🚪 Logout',
+    'metal_spot': '📊 PRESENT METAL RATES',
+}
 try:
+    import src.i18n as _i18n_mod
+    if (
+        not hasattr(_i18n_mod, "ui_t")
+        or "quick_start" not in getattr(_i18n_mod, "UI_TEXT", {}).get("en", {})
+        or "🗄️ Database" not in getattr(_i18n_mod, "NAV_LABELS", {}).get("hi", {})
+    ):
+        _imp.reload(_i18n_mod)
     from src.i18n import get_text, convert_currency, format_recovery_range, EXCHANGE_RATE_METADATA, ui_t, translate_nav
     from src.safety_compliance import get_hazard_protocol, get_regulatory_framework, HAZARD_PROTOCOLS, GLOBAL_REGULATIONS
     I18N_LOADED = True
-except:
+except Exception:
     try:
+        import i18n as _i18n_mod2
+        if not hasattr(_i18n_mod2, "ui_t") or "🗄️ Database" not in getattr(_i18n_mod2, "NAV_LABELS", {}).get("hi", {}):
+            _imp.reload(_i18n_mod2)
         from i18n import get_text, convert_currency, format_recovery_range, EXCHANGE_RATE_METADATA, ui_t, translate_nav
         from safety_compliance import get_hazard_protocol, get_regulatory_framework, HAZARD_PROTOCOLS, GLOBAL_REGULATIONS
         I18N_LOADED = True
-    except:
+    except Exception:
         I18N_LOADED = False
         def get_text(k, l='en'): return k
         def convert_currency(amt, c='USD'):
@@ -156,16 +193,34 @@ except:
         def format_recovery_range(amt, c='USD', u=20.0):
             val, sym, s = convert_currency(amt, c)
             return s
-        def ui_t(k, lang='en', fallback=''): return fallback or k
-        def translate_nav(nav_key, lang='en'): return nav_key
+        def ui_t(k, lang='en', fallback=''):
+            return fallback or _EN_KEY_DEFAULTS.get(k, k)
+        def translate_nav(nav_key, lang='en'):
+            try:
+                from src.st_i18n_runtime import tr_phrase
+                return tr_phrase(nav_key, lang)
+            except Exception:
+                return nav_key
 
 def T(key: str, fallback: str = "") -> str:
-    """Return UI translation for active session language."""
-    return ui_t(key, st.session_state.get('app_lang', 'en'), fallback=fallback)
+    """Return UI translation for active session language with English safety fallback."""
+    fb = fallback or _EN_KEY_DEFAULTS.get(key, "")
+    val = ui_t(key, st.session_state.get('app_lang', 'en'), fallback=fb)
+    if val == key and key in _EN_KEY_DEFAULTS:
+        return _EN_KEY_DEFAULTS[key]
+    return val
 
 def tr_nav(nav_key: str) -> str:
     """Translate sidebar navigation item using active session language."""
-    return translate_nav(nav_key, st.session_state.get('app_lang', 'en'))
+    lang = st.session_state.get('app_lang', 'en')
+    lbl = translate_nav(nav_key, lang)
+    if lang != 'en' and lbl == nav_key:
+        try:
+            from src.st_i18n_runtime import tr_phrase
+            return tr_phrase(nav_key, lang)
+        except Exception:
+            pass
+    return lbl
 
 
 # ═══════════════════════════════════════════
@@ -1351,6 +1406,9 @@ if not st.session_state.chat_messages:
     st.session_state.chat_messages = [{"role":"assistant","content":"👋 **Namaste! I'm your E-Waste AI Assistant.**\n\n📸 **Upload Photos** or 🎬 **Videos** of e-waste items!\n🔍 Identify devices | 💰 Material values | ♻️ Recovery steps\n⚠️ Safety tips | 🌍 Eco impact | 📍 Find recyclers\n\n**Upload a file or type your question below!**"}]
 
 try:
+    import src.st_i18n_runtime as _rt_mod
+    if not hasattr(_rt_mod, "_METAL_RATES_HDR_RE"):
+        _imp.reload(_rt_mod)
     from src.st_i18n_runtime import patch_streamlit_for_i18n, apply_rtl_if_needed
     patch_streamlit_for_i18n(st, lambda: st.session_state.get("app_lang", "en"))
     apply_rtl_if_needed(st, st.session_state.get("app_lang", "en"))

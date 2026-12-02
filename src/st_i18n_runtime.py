@@ -43,6 +43,10 @@ _METAL_SCHED_RE = re.compile(
     r"^💎\s*View Complete Dataset Metal Schedule &(?:amp;)? Revenue Statement\s*\((.+)\)$",
     re.IGNORECASE,
 )
+_METAL_RATES_HDR_RE = re.compile(
+    r"^📊\s*PRESENT METAL RATES\s*\(([^)]+)\)$",
+    re.IGNORECASE,
+)
 
 # Widgets whose raw option strings are SQL names, language/country/currency keys, or pre-translated labels
 _SKIP_OPTION_FORMAT_KEYS = {
@@ -197,6 +201,11 @@ def tr_phrase(text: Any, lang: str = "en") -> Any:
         pref = _lookup_exact("View Complete Dataset Metal Schedule & Revenue Statement", tbl) or "Dataset Metal Schedule & Revenue"
         return f"💎 {pref} ({m_ms.group(1)})"
 
+    m_mr = _METAL_RATES_HDR_RE.match(stripped)
+    if m_mr:
+        pref = _lookup_exact("PRESENT METAL RATES", tbl) or "PRESENT METAL RATES"
+        return f"📊 {pref} ({m_mr.group(1)})"
+
     m_sb = _DB_SB_CONN_RE.match(stripped)
     if m_sb:
         n_t = m_sb.group(2)
@@ -327,6 +336,16 @@ def tr_phrase(text: Any, lang: str = "en") -> Any:
         if sep in work:
             parts = [tr_phrase(pt, lang) for pt in work.split(sep)]
             return pfx + sep.join(parts)
+
+    # 4B. Translate "Label: DynamicValue" segments cleanly (e.g. "Total Gross Value: $33,463.64")
+    if ": " in work and "://" not in work:
+        _lk, _rv = work.split(": ", 1)
+        _lk_clean = _lk.strip().strip("*").strip()
+        _hit_l = _lookup_exact(_lk_clean, tbl)
+        if _hit_l:
+            _rv_tr = tr_phrase(_rv, lang)
+            _bold_w = "**" if (_lk.strip().startswith("**") or _lk.strip().endswith("**")) else ""
+            return f"{pfx}{_bold_w}{_hit_l}:{_bold_w} {_rv_tr}"
 
     # 5. Sub-phrase substitution across longer text sentences (safe longest-first)
     sub_info = tbl.get("sub")

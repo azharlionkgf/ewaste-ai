@@ -1135,13 +1135,22 @@ UI_TEXT: Dict[str, Dict[str, str]] = {
 
 
 def ui_t(key: str, lang: str = 'en', fallback: str = '') -> str:
-    """Return full-app localized UI text with graceful English fallback."""
+    """Return full-app localized UI text with graceful English & runtime bundle fallback."""
     lang = (lang or 'en').lower()
     txt = UI_TEXT.get(lang, {}).get(key)
     if txt:
         return txt
-    en_txt = UI_TEXT['en'].get(key)
-    return en_txt if en_txt is not None else (fallback or key)
+    t_txt = TRANSLATIONS.get(lang, {}).get(key)
+    if t_txt:
+        return t_txt
+    en_txt = UI_TEXT['en'].get(key) or TRANSLATIONS.get('en', {}).get(key) or fallback or key
+    if lang != 'en' and en_txt:
+        try:
+            from src.st_i18n_runtime import tr_phrase
+            return tr_phrase(en_txt, lang)
+        except Exception:
+            pass
+    return en_txt
 
 
 def translate_nav(nav_key: str, lang: str = 'en') -> str:
@@ -1149,5 +1158,12 @@ def translate_nav(nav_key: str, lang: str = 'en') -> str:
     lang = (lang or 'en').lower()
     if lang == 'en':
         return nav_key
-    return NAV_LABELS.get(lang, {}).get(nav_key, nav_key)
+    hit = NAV_LABELS.get(lang, {}).get(nav_key)
+    if hit:
+        return hit
+    try:
+        from src.st_i18n_runtime import tr_phrase
+        return tr_phrase(nav_key, lang)
+    except Exception:
+        return nav_key
 
