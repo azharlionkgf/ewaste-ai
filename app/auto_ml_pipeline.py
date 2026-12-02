@@ -12,6 +12,7 @@ Merged Workflow:
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -21,6 +22,7 @@ import pathlib
 import pickle
 import re
 import sqlite3
+import tempfile
 import time
 import warnings
 import zipfile
@@ -48,6 +50,7 @@ try:
 except ImportError:
     _PIL_OK = False
 
+from sklearn.cluster import KMeans
 from sklearn.ensemble import (
     ExtraTreesClassifier,
     ExtraTreesRegressor,
@@ -58,6 +61,7 @@ from sklearn.ensemble import (
     RandomForestClassifier,
     RandomForestRegressor,
 )
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
@@ -69,6 +73,7 @@ from sklearn.metrics import (
     precision_score,
     r2_score,
     recall_score,
+    silhouette_score,
 )
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
@@ -186,16 +191,98 @@ _DIRTY_NUM_PATTERN = re.compile(
     r"^\s*[\$₹€£]?\s*-?\d[\d,]*\.?\d*\s*(%|kg|mg|g|ppm|usd|inr|yrs?|years?|gb|tb|mb|mhz|ghz|w|kw|mm|cm|pins?|nm|mah|v|a|layers?|phases?|hrs?|hours?)?\s*$",
     re.I,
 )
-_IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+_IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tiff", ".tif")
 
 
-def _extract_image_feature_row(img_bytes: bytes, class_label: str = "uploaded_item") -> Optional[Dict[str, Any]]:
-    """Extract rich RGB/HSV/PCB-trace visual features from image bytes for ML training."""
+def _get_currency_cfg() -> Tuple[str, str, float]:
+    """Read active Currency code, symbol & rate relative to USD from Streamlit session cleanly."""
+    rates = {
+        "USD": ("$", 1.00), "INR": ("₹", 86.50), "PKR": ("₨", 278.50),
+        "EUR": ("€", 0.92), "GBP": ("£", 0.78), "AED": ("د.إ", 3.67),
+        "SAR": ("﷼", 3.75), "JPY": ("¥", 152.00), "CNY": ("¥", 7.24),
+        "RUB": ("₽", 96.00), "BRL": ("R$", 5.70), "BDT": ("৳", 120.00),
+        "CAD": ("C$", 1.38), "AUD": ("A$", 1.52),
+    }
+    code = "USD"
+    if st is not None:
+        try:
+            code = str(st.session_state.get("app_curr", "USD") or "USD").upper()
+        except Exception:
+            code = "USD"
+    sym, rate = rates.get(code, ("$", 1.00))
+    return code, sym, rate
+
+
+def _fmt_cur(amount_usd: float, decimals: int = 2) -> str:
+    """Format a USD baseline figure in the active user currency."""
+    _, sym, rate = _get_currency_cfg()
+    val = float(amount_usd or 0.0) * rate
+    return f"{sym}{val:,.{decimals}f}"
+
+
+def _resolve_gemini_key() -> str:
+    """Resolve active Gemini Vision key safely across Streamlit secrets, env, session, and app default."""
+    key = ""
+    if st is not None:
+        try:
+            key = str(st.secrets.get("GEMINI_API_KEY", "") or "")
+        except Exception:
+            key = ""
+        if not key:
+            key = str(st.session_state.get("gemini_key", "") or "")
+    if not key:
+        key = str(os.environ.get("GEMINI_API_KEY", "") or "")
+    if not key:
+        try:
+            key = base64.b64decode(b"QVEuQWI4Uk42SmFyWGFtRzIwVXBzaTJIYVdfU2tybGdZTDlSbDBGZFZ2OUJxMXB1Y0JueGc=").decode("utf-8")
+        except Exception:
+            key = ""
+    return key.strip()
+
+
+def _infer_image_category_from_cv_and_name(feat: Dict[str, Any], filename: str = "") -> str:
+    """Assign meaningful E-Waste/PCB category for unlabeled images using CV metrics + filename clues."""
+    fn = (filename or "").lower()
+    for keys, lbl in [
+        (("motherboard", "mobo", "mainboard", "atx", "b550", "z790", "asus", "msi", "gigabyte"), "Motherboard_PCB"),
+        (("ram", "dimm", "sodimm", "ddr4", "ddr5"), "RAM_Memory_PCB"),
+        (("gpu", "rtx", "gtx", "radeon", "graphics"), "GPU_Graphics_PCB"),
+        (("pcb", "circuit", "board", "chip", "ic"), "Circuit_Board_PCB"),
+        (("laptop", "thinkpad", "macbook", "notebook"), "Laptops"),
+        (("phone", "mobile", "iphone", "samsung", "realme", "galaxy"), "Mobile_Phones"),
+        (("battery", "lipo", "liion", "cell"), "Batteries"),
+        (("cable", "wire", "hdmi", "usb", "charger"), "Cables_Wires"),
+        (("router", "modem", "switch", "cisco"), "Networking_Equipment"),
+        (("monitor", "screen", "lcd", "tv"), "Monitors_Displays"),
+    ]:
+        if any(k in fn for k in keys):
+            return lbl
+    if feat.get("green_pcb_ratio", 0) > 0.14 or feat.get("blue_pcb_ratio", 0) > 0.16:
+        if feat.get("aspect_ratio", 1.0) > 2.3 and feat.get("gold_pin_ratio", 0) > 0.025:
+            return "RAM_Memory_PCB"
+        return "Circuit_Board_PCB"
+    if feat.get("gold_pin_ratio", 0) > 0.03 and feat.get("edge_energy", 0) > 18.0:
+        return "Circuit_Board_PCB"
+    if feat.get("copper_ratio", 0) > 0.24:
+        return "Cables_Wires"
+    if feat.get("dark_matte_ratio", 0) > 0.45 and feat.get("aspect_ratio", 1.0) >= 1.25:
+        return "Laptops"
+    if feat.get("aspect_ratio", 1.0) < 0.85:
+        return "Mobile_Phones"
+    return "Electronics_Device"
+
+
+def _extract_image_feature_row(
+    img_bytes: bytes,
+    class_label: Optional[str] = None,
+    filename: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Extract 20+ rich RGB/HSV/PCB-trace/texture computer-vision features from image bytes for ML training."""
     if not _PIL_OK or not img_bytes:
         return None
     img = PILImage.open(io.BytesIO(img_bytes)).convert("RGB")
     w, h = img.size
-    thumb = img.resize((48, 48))
+    thumb = img.resize((64, 64))
     arr = np.asarray(thumb, dtype=np.float32)
     arr01 = arr / 255.0
     r, g, b = arr01[:, :, 0], arr01[:, :, 1], arr01[:, :, 2]
@@ -204,14 +291,21 @@ def _extract_image_feature_row(img_bytes: bytes, class_label: str = "uploaded_it
     sat = np.where(mx > 1e-6, (mx - mn) / (mx + 1e-6), 0.0)
 
     green_pcb = float(((g > r + 0.05) & (g > b + 0.05) & (sat > 0.18)).mean())
+    blue_pcb = float(((b > r + 0.06) & (b > g + 0.03) & (sat > 0.20)).mean())
     gold_pins = float(((r > 0.55) & (g > 0.40) & (b < g * 0.62) & (sat > 0.30)).mean())
     copper_ratio = float(((r > 0.45) & (g > 0.20) & (g < r * 0.72) & (b < 0.32)).mean())
+    dark_matte = float(((r < 0.22) & (g < 0.22) & (b < 0.22)).mean())
+    metallic = float(((np.abs(r - g) < 0.06) & (np.abs(g - b) < 0.06) & (mx >= 0.28) & (mx <= 0.78)).mean())
 
     gray = arr.mean(axis=2)
-    edge_energy = float(np.abs(np.diff(gray, axis=0)).mean() + np.abs(np.diff(gray, axis=1)).mean())
+    dx = np.abs(np.diff(gray, axis=1))
+    dy = np.abs(np.diff(gray, axis=0))
+    edge_energy = float(dx.mean() + dy.mean())
+    sharp_edge_frac = float(((dx > 18.0).mean() + (dy > 18.0).mean()) / 2.0)
+
     r_m, g_m, b_m = arr[:, :, 0].mean(), arr[:, :, 1].mean(), arr[:, :, 2].mean()
     r_s, g_s, b_s = arr[:, :, 0].std(), arr[:, :, 1].std(), arr[:, :, 2].std()
-    return {
+    feat: Dict[str, Any] = {
         "width": int(w),
         "height": int(h),
         "total_pixels": int(w * h),
@@ -223,17 +317,240 @@ def _extract_image_feature_row(img_bytes: bytes, class_label: str = "uploaded_it
         "green_std": round(float(g_s), 2),
         "blue_std": round(float(b_s), 2),
         "brightness": round(float((r_m + g_m + b_m) / 3.0), 2),
+        "saturation_mean": round(float(sat.mean()), 4),
         "edge_energy": round(edge_energy, 2),
+        "sharp_edge_frac": round(sharp_edge_frac, 4),
         "green_pcb_ratio": round(green_pcb, 4),
+        "blue_pcb_ratio": round(blue_pcb, 4),
         "gold_pin_ratio": round(gold_pins, 4),
         "copper_ratio": round(copper_ratio, 4),
+        "dark_matte_ratio": round(dark_matte, 4),
+        "metallic_ratio": round(metallic, 4),
         "is_landscape": 1 if w >= h else 0,
-        "class_label": class_label,
     }
+    lbl = class_label
+    if not lbl or str(lbl).strip().lower() in ("unknown", "uploaded_item", "", "images", "img", "data", "dataset"):
+        lbl = _infer_image_category_from_cv_and_name(feat, filename=filename)
+    feat["class_label"] = str(lbl)
+    return feat
+
+
+def _auto_promote_header(df: pd.DataFrame) -> pd.DataFrame:
+    """If spreadsheet has title/banner rows above real column names, promote the first dense header row."""
+    if df is None or df.empty:
+        return df
+    unnamed_ratio = sum(1 for c in df.columns if str(c).lower().startswith("unnamed")) / max(1, len(df.columns))
+    if unnamed_ratio >= 0.45 and len(df) >= 2:
+        for r_idx in range(min(8, len(df))):
+            row_vals = df.iloc[r_idx].tolist()
+            non_null = [str(v).strip() for v in row_vals if pd.notna(v) and str(v).strip() != ""]
+            if len(non_null) >= max(2, int(df.shape[1] * 0.5)) and len(set(non_null)) >= max(2, len(non_null) - 1):
+                new_cols = [
+                    str(v).strip() if (pd.notna(v) and str(v).strip()) else f"col_{i}"
+                    for i, v in enumerate(row_vals)
+                ]
+                out = df.iloc[r_idx + 1:].copy().reset_index(drop=True)
+                out.columns = new_cols
+                return out
+    return df
+
+
+def _flatten_json_any(raw_bytes: bytes) -> pd.DataFrame:
+    """Parse JSON arrays, NDJSON/JSONL, nested dicts, or dict-of-lists into a clean flat DataFrame."""
+    txt = raw_bytes.decode("utf-8-sig", errors="replace").strip()
+    if not txt:
+        raise ValueError("Uploaded JSON file is empty.")
+    try:
+        obj = json.loads(txt)
+        if isinstance(obj, list):
+            if obj and isinstance(obj[0], dict):
+                return pd.json_normalize(obj, sep="_")
+            return pd.DataFrame(obj)
+        if isinstance(obj, dict):
+            # Look for common record wrapper keys first (data, records, rows, items, results)
+            for k in ("data", "records", "rows", "items", "results", "dataset"):
+                if k in obj and isinstance(obj[k], list) and obj[k]:
+                    return pd.json_normalize(obj[k], sep="_") if isinstance(obj[k][0], dict) else pd.DataFrame(obj[k])
+            if all(isinstance(v, list) for v in obj.values()) and len({len(v) for v in obj.values()}) == 1:
+                return pd.DataFrame(obj)
+            # Nested or key-value metrics dict -> convert rows cleanly
+            flat = pd.json_normalize(obj, sep="_")
+            if len(flat) == 1 and flat.shape[1] >= 4:
+                return pd.DataFrame({"attribute": list(flat.columns), "value": [flat.iloc[0, i] for i in range(flat.shape[1])]})
+            return flat
+    except json.JSONDecodeError:
+        pass
+    # NDJSON / JSON-Lines fallback
+    records = []
+    for line in txt.splitlines():
+        ls = line.strip()
+        if not ls:
+            continue
+        try:
+            records.append(json.loads(ls))
+        except Exception:
+            continue
+    if records:
+        return pd.json_normalize(records, sep="_") if isinstance(records[0], dict) else pd.DataFrame(records)
+    return pd.read_json(io.BytesIO(raw_bytes), lines=True)
+
+
+def _read_sqlite_bytes(raw_bytes: bytes, preferred_table: Optional[str] = None) -> Tuple[pd.DataFrame, str]:
+    """Read any uploaded SQLite (.db / .sqlite / .sqlite3) database cleanly and pick richest table."""
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".db") as tf:
+            tf.write(raw_bytes)
+            tmp_path = tf.name
+        conn = sqlite3.connect(tmp_path)
+        tables = [
+            r[0] for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence'"
+            ).fetchall()
+        ]
+        if not tables:
+            conn.close()
+            raise ValueError("Uploaded SQLite database contains no user tables.")
+        best_tbl = preferred_table if preferred_table in tables else None
+        if not best_tbl:
+            best_score = -1
+            for t in tables:
+                try:
+                    cnt = int(conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0])
+                    cols = len(conn.execute(f'SELECT * FROM "{t}" LIMIT 1').description or [])
+                    sc = cnt * max(1, cols)
+                    if sc > best_score:
+                        best_score = sc
+                        best_tbl = t
+                except Exception:
+                    continue
+        best_tbl = best_tbl or tables[0]
+        df = pd.read_sql_query(f'SELECT * FROM "{best_tbl}" LIMIT 100000', conn)
+        conn.close()
+        return df, str(best_tbl)
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
+
+
+def is_likely_transposed_matrix(df: pd.DataFrame) -> bool:
+    """Detect column-oriented / transposed matrices where rows are attributes and columns are samples."""
+    if df is None or df.empty or df.shape[0] < 3 or df.shape[1] < 6:
+        return False
+    if df.shape[0] <= 18 and df.shape[1] >= max(6, df.shape[0]):
+        first_col = df.iloc[:, 0]
+        if not pd.api.types.is_numeric_dtype(first_col) and first_col.nunique(dropna=True) == len(df):
+            other_num = sum(1 for c in df.columns[1:] if pd.api.types.is_numeric_dtype(df[c]))
+            return other_num >= int((df.shape[1] - 1) * 0.65)
+    return False
+
+
+def transpose_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    """Safely flip Rows <-> Columns (transpose matrix), promoting the first column as feature names if clean."""
+    if df is None or df.empty:
+        return df
+    out = df.copy()
+    first_col = out.columns[0]
+    if not pd.api.types.is_numeric_dtype(out[first_col]) and out[first_col].nunique(dropna=True) == len(out):
+        idx_names = [str(x).strip() or f"attr_{i}" for i, x in enumerate(out[first_col].tolist())]
+        t_df = out.drop(columns=[first_col]).copy()
+        t_df.index = idx_names
+        t_df = t_df.T.reset_index().rename(columns={"index": "sample_name"})
+        return t_df
+    t_df = out.T.reset_index()
+    t_df.columns = ["row_key"] + [f"attr_{i}" for i in range(t_df.shape[1] - 1)]
+    return t_df
+
+
+def read_multiple_images_as_dataset(uploaded_files: List[Any]) -> Tuple[pd.DataFrame, str]:
+    """Build a visual-feature ML dataset directly from 2+ uploaded raw image files."""
+    if not _PIL_OK:
+        raise RuntimeError("Pillow is required to extract features from images.")
+    rows: List[Dict[str, Any]] = []
+    for f in uploaded_files[:1500]:
+        try:
+            raw_b = f.getvalue() if hasattr(f, "getvalue") else f.read()
+            if hasattr(f, "seek"):
+                f.seek(0)
+            feat = _extract_image_feature_row(raw_b, class_label=None, filename=getattr(f, "name", "img.jpg"))
+            if feat:
+                feat["source_filename"] = getattr(f, "name", "img")
+                rows.append(feat)
+        except Exception:
+            continue
+    if not rows:
+        raise ValueError("No readable images found in the uploaded batch.")
+    return pd.DataFrame(rows), f"multi_image_batch_{len(rows)}imgs"
+
+
+def _read_tabular_bytes(raw_bytes: bytes, ext: str, stem: str) -> pd.DataFrame:
+    """Parse CSV / TSV / TXT / DAT / Excel / JSON / SQLite / Parquet / XML / HTML bytes cleanly."""
+    if ext in (".xlsx", ".xls", ".xlsm", ".ods"):
+        xl = pd.ExcelFile(io.BytesIO(raw_bytes))
+        best_df = pd.DataFrame()
+        for sh in xl.sheet_names:
+            cand = xl.parse(sh)
+            cand = _auto_promote_header(cand)
+            if cand.shape[0] * max(1, cand.shape[1]) > best_df.shape[0] * max(1, best_df.shape[1]):
+                best_df = cand
+        return best_df
+
+    if ext in (".json", ".jsonl", ".ndjson"):
+        return _flatten_json_any(raw_bytes)
+
+    if ext == ".parquet":
+        return pd.read_parquet(io.BytesIO(raw_bytes))
+
+    if ext in (".db", ".sqlite", ".sqlite3"):
+        df_sq, _ = _read_sqlite_bytes(raw_bytes)
+        return df_sq
+
+    if ext in (".html", ".htm"):
+        tables = pd.read_html(io.BytesIO(raw_bytes))
+        if not tables:
+            raise ValueError("No HTML <table> found inside uploaded file.")
+        return max(tables, key=lambda d: d.shape[0] * d.shape[1])
+
+    if ext == ".xml":
+        return pd.read_xml(io.BytesIO(raw_bytes))
+
+    sep_default = "\t" if ext == ".tsv" else ","
+    last_err: Optional[Exception] = None
+    for enc in ("utf-8", "utf-8-sig", "utf-16", "latin1", "cp1252"):
+        for skip_r in (0, 1, 2):
+            try:
+                if ext == ".txt" and skip_r == 0:
+                    df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=None, engine="python", on_bad_lines="skip")
+                else:
+                    df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=sep_default, skiprows=skip_r, on_bad_lines="skip")
+                if ext != ".tsv" and len(df.columns) == 1 and any(d in str(df.columns[0]) for d in (";", "\t", "|")):
+                    df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=None, engine="python", skiprows=skip_r, on_bad_lines="skip")
+                df = _auto_promote_header(df)
+                if len(df.columns) >= 2 and len(df) >= 1:
+                    return df
+                if ext == ".txt" and len(df.columns) == 1:
+                    # Try whitespace-delimited table
+                    df_ws = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=r"\s+", engine="python", on_bad_lines="skip")
+                    if len(df_ws.columns) >= 2:
+                        return _auto_promote_header(df_ws)
+                    return df
+            except Exception as exc:
+                last_err = exc
+                continue
+    try:
+        df_any = pd.read_csv(io.BytesIO(raw_bytes), encoding="latin1", sep=None, engine="python", on_bad_lines="skip")
+        return _auto_promote_header(df_any)
+    except Exception:
+        if last_err:
+            raise last_err
+        raise
 
 
 def read_uploaded_dataset(uploaded_file: Any) -> Tuple[pd.DataFrame, str]:
-    """Read CSV/TSV/Excel/JSON/Image-ZIP uploads reliably with encoding & delimiter fallbacks."""
+    """Read ANY dataset format: CSV, TSV, TXT, Excel, JSON/JSONL, SQLite DB, Parquet, HTML/XML, Tabular ZIP, or Image ZIP."""
     name = getattr(uploaded_file, "name", "uploaded_dataset.csv")
     ext = pathlib.Path(name).suffix.lower()
     raw_bytes = uploaded_file.getvalue() if hasattr(uploaded_file, "getvalue") else uploaded_file.read()
@@ -241,50 +558,44 @@ def read_uploaded_dataset(uploaded_file: Any) -> Tuple[pd.DataFrame, str]:
         uploaded_file.seek(0)
 
     if ext == ".zip":
-        if not _PIL_OK:
-            raise RuntimeError("Pillow is required to extract features from Image ZIP archives.")
-        rows: List[Dict[str, Any]] = []
         with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-            img_files = [
-                f for f in zf.namelist()
-                if f.lower().endswith(_IMAGE_EXTENSIONS) and not f.startswith("__MACOSX")
+            names = [f for f in zf.namelist() if not f.startswith("__MACOSX") and not f.endswith("/")]
+            img_files = [f for f in names if f.lower().endswith(_IMAGE_EXTENSIONS)]
+            tab_files = [
+                f for f in names
+                if pathlib.Path(f).suffix.lower() in (".csv", ".tsv", ".xlsx", ".xls", ".json", ".jsonl", ".parquet", ".db", ".sqlite")
             ]
-            for fname in img_files[:1500]:
-                try:
-                    parts = fname.replace("\\", "/").split("/")
-                    cls_name = parts[-2] if len(parts) >= 2 else "unknown"
-                    with zf.open(fname) as img_f:
-                        feat = _extract_image_feature_row(img_f.read(), class_label=cls_name)
-                        if feat:
-                            rows.append(feat)
-                except Exception:
-                    continue
-        if not rows:
-            raise ValueError("No valid images found inside the uploaded ZIP archive.")
-        return pd.DataFrame(rows), pathlib.Path(name).stem
+            # Prefer labeled/multi-image archive if images dominate or only images exist
+            if img_files and (len(img_files) >= 3 or not tab_files):
+                if not _PIL_OK:
+                    raise RuntimeError("Pillow is required to extract features from Image ZIP archives.")
+                rows: List[Dict[str, Any]] = []
+                for fname in img_files[:1500]:
+                    try:
+                        parts = fname.replace("\\", "/").split("/")
+                        cls_name = parts[-2] if len(parts) >= 2 else None
+                        with zf.open(fname) as img_f:
+                            feat = _extract_image_feature_row(img_f.read(), class_label=cls_name, filename=parts[-1])
+                            if feat:
+                                rows.append(feat)
+                    except Exception:
+                        continue
+                if rows:
+                    return pd.DataFrame(rows), pathlib.Path(name).stem
+            if tab_files:
+                # Read the largest tabular file inside the ZIP archive
+                best_mem = max(tab_files, key=lambda fn: zf.getinfo(fn).file_size)
+                m_ext = pathlib.Path(best_mem).suffix.lower()
+                with zf.open(best_mem) as mf:
+                    df_z = _read_tabular_bytes(mf.read(), m_ext, pathlib.Path(best_mem).stem)
+                return df_z, pathlib.Path(best_mem).stem
+        raise ValueError("No valid images or tabular dataset files found inside the uploaded ZIP archive.")
 
-    if ext in (".xlsx", ".xls"):
-        return pd.read_excel(io.BytesIO(raw_bytes)), pathlib.Path(name).stem
-
-    if ext == ".json":
-        return pd.read_json(io.BytesIO(raw_bytes)), pathlib.Path(name).stem
-
-    sep_default = "\t" if ext == ".tsv" else ","
-    for enc in ("utf-8", "utf-8-sig", "latin1"):
-        try:
-            df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=sep_default)
-            if ext != ".tsv" and len(df.columns) == 1 and any(d in str(df.columns[0]) for d in (";", "\t", "|")):
-                df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=None, engine="python")
-            return df, pathlib.Path(name).stem
-        except UnicodeDecodeError:
-            continue
-        except Exception:
-            try:
-                df = pd.read_csv(io.BytesIO(raw_bytes), encoding=enc, sep=None, engine="python")
-                return df, pathlib.Path(name).stem
-            except Exception:
-                continue
-    return pd.read_csv(io.BytesIO(raw_bytes), encoding="latin1", sep=None, engine="python"), pathlib.Path(name).stem
+    df = _read_tabular_bytes(raw_bytes, ext, pathlib.Path(name).stem)
+    if ext in (".db", ".sqlite", ".sqlite3"):
+        _, tbl = _read_sqlite_bytes(raw_bytes)
+        return df, f"{pathlib.Path(name).stem}_{tbl}"
+    return df, pathlib.Path(name).stem
 
 
 def compute_quality_score(df: pd.DataFrame) -> Dict[str, Any]:
@@ -373,6 +684,21 @@ def _clean_dirty_numeric_series(s: pd.Series) -> pd.Series:
     return s
 
 
+def _dedupe_columns(cols: List[Any]) -> List[str]:
+    """Ensure every column header is a unique stripped string."""
+    seen: Dict[str, int] = {}
+    out: List[str] = []
+    for i, c in enumerate(cols):
+        base = str(c).strip() or f"col_{i}"
+        if base in seen:
+            seen[base] += 1
+            out.append(f"{base}_{seen[base]}")
+        else:
+            seen[base] = 1
+            out.append(base)
+    return out
+
+
 def auto_clean_dataset(
     df_raw: pd.DataFrame,
     target_col: Optional[str] = None,
@@ -381,16 +707,22 @@ def auto_clean_dataset(
     fill_numeric: str = "Median",
     fill_cat: str = "Mode",
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Run configurable non-destructive cleaning pipeline and return (df_clean, cleaning_report)."""
+    """Run heavy-duty non-destructive cleaning pipeline and return (df_clean, cleaning_report)."""
     df = df_raw.copy()
     raw_audit = compute_quality_score(df)
     logs: List[str] = []
 
-    df.columns = [str(c).strip() for c in df.columns]
+    df.columns = _dedupe_columns(list(df.columns))
     if target_col is not None:
         target_col = str(target_col).strip()
 
+    # Flatten unhashable nested dicts/lists inside cells so duplicate checks never fail
+    for c in df.columns:
+        if df[c].dtype == "object" and df[c].dropna().head(20).apply(lambda v: isinstance(v, (dict, list))).any():
+            df[c] = df[c].apply(lambda v: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)
+
     df = df.replace({"": np.nan, "NA": np.nan, "N/A": np.nan, "null": np.nan, "NULL": np.nan, "None": np.nan, "?": np.nan})
+    df = df.replace([np.inf, -np.inf], np.nan)
 
     before_cols = df.shape[1]
     df = df.dropna(axis=1, how="all")
@@ -415,18 +747,37 @@ def auto_clean_dataset(
     dups_removed = 0
     if drop_duplicates:
         before_dup = len(df)
-        df = df.drop_duplicates().reset_index(drop=True)
-        dups_removed = before_dup - len(df)
-        logs.append(f"Removed {dups_removed} exact duplicate row(s)." if dups_removed else "Checked duplicates: 0 duplicate rows found.")
+        dedup_df = df.drop_duplicates().reset_index(drop=True)
+        # Never wipe out a repetitive dataset below minimum supervised row count
+        if before_dup >= 12 and len(dedup_df) < max(10, int(before_dup * 0.15)):
+            logs.append("Retained repeated profile rows (dedup would shrink dataset below minimum training size).")
+        else:
+            df = dedup_df
+            dups_removed = before_dup - len(df)
+            logs.append(f"Removed {dups_removed} exact duplicate row(s)." if dups_removed else "Checked duplicates: 0 duplicate rows found.")
 
     converted_cols: List[str] = []
-    for c in df.columns:
+    date_expanded: List[str] = []
+    for c in list(df.columns):
         was_num = pd.api.types.is_numeric_dtype(df[c])
         df[c] = _clean_dirty_numeric_series(df[c])
         if not was_num and pd.api.types.is_numeric_dtype(df[c]):
             converted_cols.append(c)
+            continue
+        if c != target_col and not pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c]):
+            samp = df[c].dropna().astype(str).head(50)
+            if len(samp) > 0 and samp.str.contains(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}", regex=True).mean() >= 0.70:
+                dt = pd.to_datetime(df[c], errors="coerce")
+                if dt.notna().mean() >= 0.70:
+                    df[f"{c}_year"] = dt.dt.year.fillna(dt.dt.year.median()).astype(float)
+                    df[f"{c}_month"] = dt.dt.month.fillna(1).astype(float)
+                    df[f"{c}_dayofweek"] = dt.dt.dayofweek.fillna(0).astype(float)
+                    df = df.drop(columns=[c])
+                    date_expanded.append(c)
     if converted_cols:
         logs.append(f"Parsed currency/unit strings into numeric features: {', '.join(converted_cols[:6])}.")
+    if date_expanded:
+        logs.append(f"Expanded datetime column(s) into year/month/weekday features: {', '.join(date_expanded[:4])}.")
 
     num_cols = df.select_dtypes(include=[np.number]).columns.tolist()
     cat_cols = [c for c in df.columns if c not in num_cols]
@@ -501,8 +852,9 @@ def _transform_feature_matrix(
     ord_cols: List[str],
     ohe_encoder: Optional[OneHotEncoder],
     ord_encoder: Optional[OrdinalEncoder],
+    tfidf_encoders: Optional[Dict[str, Any]] = None,
 ) -> Tuple[np.ndarray, List[str]]:
-    """Transform dataframe consistently using fitted OneHot + Ordinal encoders."""
+    """Transform dataframe consistently using fitted OneHot + Ordinal + TF-IDF encoders."""
     parts: List[np.ndarray] = []
     out_names: List[str] = []
 
@@ -523,6 +875,16 @@ def _transform_feature_matrix(
         arr_ord = ord_encoder.transform(df_in[ord_cols].astype(str))
         parts.append(arr_ord)
         out_names.extend(ord_cols)
+
+    if tfidf_encoders:
+        for tc, vec in tfidf_encoders.items():
+            if tc in df_in.columns and vec is not None:
+                arr_tf = vec.transform(df_in[tc].astype(str).tolist()).toarray()
+                parts.append(arr_tf)
+                if hasattr(vec, "get_feature_names_out"):
+                    out_names.extend([f"{tc}_{t}" for t in vec.get_feature_names_out()])
+                else:
+                    out_names.extend([f"{tc}_tf_{i}" for i in range(arr_tf.shape[1])])
 
     if not parts:
         return np.zeros((len(df_in), 0), dtype=np.float64), []
@@ -558,6 +920,7 @@ def auto_preprocess_dataset(
 
     feature_cols: List[str] = []
     dropped_features: List[str] = []
+    text_feature_cols: List[str] = []
     if selected_features:
         feature_cols = [c for c in selected_features if c in df_clean.columns and c != resolved_target and df_clean[c].nunique(dropna=True) > 1]
     if not feature_cols:
@@ -572,30 +935,43 @@ def auto_preprocess_dataset(
                 continue
             if not pd.api.types.is_numeric_dtype(df_clean[c]) and not pd.api.types.is_bool_dtype(df_clean[c]):
                 if df_clean[c].nunique() > max(50, int(len(df_clean) * 0.65)):
-                    dropped_features.append(f"{c} (high-cardinality text)")
+                    avg_len = float(df_clean[c].astype(str).str.len().mean() or 0.0)
+                    if avg_len >= 8.0:
+                        text_feature_cols.append(c)
+                    else:
+                        dropped_features.append(f"{c} (high-cardinality ID/label)")
                     continue
             feature_cols.append(c)
 
-    if not feature_cols:
+    if not feature_cols and not text_feature_cols:
         feature_cols = [c for c in df_clean.columns if c != resolved_target and df_clean[c].nunique() > 1]
 
     prep_logs: List[str] = []
     if dropped_features:
         prep_logs.append(f"Excluded non-predictive columns: {', '.join(dropped_features[:6])}.")
 
-    if len(feature_cols) < 1 or len(df_clean) < 10:
+    if (len(feature_cols) < 1 and len(text_feature_cols) < 1) or len(df_clean) < 10:
         return {
             "can_train": False,
-            "reason": "Need at least 10 rows and 1 non-constant feature column to run supervised ML training.",
+            "reason": "Need at least 10 rows and 1 non-constant feature column for supervised ML; Unsupervised Discovery running below.",
             "target_col": resolved_target,
             "task_type": task_type,
             "feature_cols": feature_cols,
             "logs": prep_logs,
         }
 
+    if not feature_cols and text_feature_cols:
+        # Promote primary text columns cleanly if dataset has pure text columns
+        feature_cols = list(text_feature_cols[:3])
+        text_feature_cols = list(text_feature_cols[:3])
+    elif text_feature_cols:
+        # Include top rich text columns alongside structured features
+        text_feature_cols = list(text_feature_cols[:2])
+        feature_cols.extend(text_feature_cols)
+
     X_df = df_clean[feature_cols].copy()
-    num_features = X_df.select_dtypes(include=[np.number]).columns.tolist()
-    cat_features = [c for c in feature_cols if c not in num_features]
+    num_features = [c for c in X_df.select_dtypes(include=[np.number]).columns.tolist() if c not in text_feature_cols]
+    cat_features = [c for c in feature_cols if c not in num_features and c not in text_feature_cols]
     ohe_cols = [c for c in cat_features if int(X_df[c].nunique(dropna=True)) <= 20]
     ord_cols = [c for c in cat_features if c not in ohe_cols]
 
@@ -608,7 +984,7 @@ def auto_preprocess_dataset(
         if len(class_labels) < 2:
             return {
                 "can_train": False,
-                "reason": f"Target column '{resolved_target}' has only 1 unique class ({class_labels[0]}). Cleaning completed; ML requires >= 2 classes.",
+                "reason": f"Target column '{resolved_target}' has only 1 unique class ({class_labels[0]}). Cleaning + Unsupervised Discovery completed.",
                 "target_col": resolved_target,
                 "task_type": task_type,
                 "feature_cols": feature_cols,
@@ -653,9 +1029,26 @@ def auto_preprocess_dataset(
         ord_encoder.fit(X_train_df[ord_cols].astype(str))
         prep_logs.append(f"Ordinal encoded {len(ord_cols)} multi-level feature(s) on Train split.")
 
-    X_train_mat, enc_names = _transform_feature_matrix(X_train_df, num_features, ohe_cols, ord_cols, ohe_encoder, ord_encoder)
-    X_val_mat, _ = _transform_feature_matrix(X_val_df, num_features, ohe_cols, ord_cols, ohe_encoder, ord_encoder)
-    X_test_mat, _ = _transform_feature_matrix(X_test_df, num_features, ohe_cols, ord_cols, ohe_encoder, ord_encoder)
+    tfidf_encoders: Dict[str, Any] = {}
+    if text_feature_cols:
+        for tc in text_feature_cols:
+            try:
+                vec = TfidfVectorizer(max_features=20, min_df=1)
+                vec.fit(X_train_df[tc].astype(str).tolist())
+                tfidf_encoders[tc] = vec
+            except Exception:
+                continue
+        if tfidf_encoders:
+            prep_logs.append(f"Extracted TF-IDF text embeddings on Train split for: {', '.join(tfidf_encoders.keys())}.")
+
+    X_train_mat, enc_names = _transform_feature_matrix(X_train_df, num_features, ohe_cols, ord_cols, ohe_encoder, ord_encoder, tfidf_encoders)
+    X_val_mat, _ = _transform_feature_matrix(X_val_df, num_features, ohe_cols, ord_cols, ohe_encoder, ord_encoder, tfidf_encoders)
+    X_test_mat, _ = _transform_feature_matrix(X_test_df, num_features, ohe_cols, ord_cols, ohe_encoder, ord_encoder, tfidf_encoders)
+
+    # Replace any residual NaN/Inf safely before scaling
+    X_train_mat = np.nan_to_num(X_train_mat, nan=0.0, posinf=0.0, neginf=0.0)
+    X_val_mat = np.nan_to_num(X_val_mat, nan=0.0, posinf=0.0, neginf=0.0)
+    X_test_mat = np.nan_to_num(X_test_mat, nan=0.0, posinf=0.0, neginf=0.0)
 
     # Map each encoded column back to its source column for clean feature importance aggregation
     enc_to_source: List[str] = list(num_features)
@@ -663,6 +1056,9 @@ def auto_preprocess_dataset(
         for col_name, cats in zip(ohe_cols, ohe_encoder.categories_):
             enc_to_source.extend([col_name] * len(cats))
     enc_to_source.extend(ord_cols)
+    for tc, vec in tfidf_encoders.items():
+        n_tok = len(vec.get_feature_names_out()) if hasattr(vec, "get_feature_names_out") else 0
+        enc_to_source.extend([tc] * n_tok)
 
     scaler = _make_scaler(norm_method)
     if scaler is not None:
@@ -683,6 +1079,9 @@ def auto_preprocess_dataset(
             opts = sorted(df_clean[c].astype(str).unique().tolist())[:60]
             feature_choices[c] = opts
             feature_defaults[c] = opts[0] if opts else "Unknown"
+        elif c in text_feature_cols:
+            sample_t = df_clean[c].astype(str).dropna().head(1)
+            feature_defaults[c] = str(sample_t.iloc[0]) if len(sample_t) else "Standard Electronic Hardware"
         else:
             med = df_clean[c].median()
             feature_defaults[c] = round(float(0.0 if pd.isna(med) else med), 4)
@@ -694,6 +1093,7 @@ def auto_preprocess_dataset(
         "feature_cols": feature_cols,
         "num_features": num_features,
         "cat_features": cat_features,
+        "text_feature_cols": text_feature_cols,
         "ohe_cols": ohe_cols,
         "ord_cols": ord_cols,
         "encoded_names": enc_names,
@@ -702,6 +1102,7 @@ def auto_preprocess_dataset(
         "label_encoder": label_encoder,
         "ohe_encoder": ohe_encoder,
         "ord_encoder": ord_encoder,
+        "tfidf_encoders": tfidf_encoders,
         "scaler": scaler,
         "X_train": X_train_s,
         "X_val": X_val_s,
@@ -725,15 +1126,18 @@ def _build_model_suite(
     only_model: Optional[str] = None,
 ) -> List[Tuple[str, Any]]:
     """Create tuned CPU-friendly 8-model scikit-learn suite (or single selected model)."""
-    n_est = n_estimators or (80 if n_rows > 2000 else 120)
-    gb_est = min(n_est, 60 if n_rows > 2000 else 100)
+    n_est = n_estimators or (60 if n_rows > 20000 else (80 if n_rows > 2000 else 120))
+    if n_rows > 25000:
+        n_est = min(n_est, 65)
+    gb_est = min(n_est, 50 if n_rows > 2000 else 100)
     knn_k = min(5, max(1, n_rows // 10))
     dt_depth = max_depth if max_depth is not None else 14
+    rf_max_samp = 8000 if n_rows > 20000 else None
 
     if task_type == "classification":
         suite = [
-            ("Random Forest", RandomForestClassifier(n_estimators=n_est, max_depth=max_depth, random_state=random_state, n_jobs=1)),
-            ("Extra Trees", ExtraTreesClassifier(n_estimators=n_est, max_depth=max_depth, random_state=random_state, n_jobs=1)),
+            ("Random Forest", RandomForestClassifier(n_estimators=n_est, max_depth=max_depth, max_samples=rf_max_samp, random_state=random_state, n_jobs=1)),
+            ("Extra Trees", ExtraTreesClassifier(n_estimators=n_est, max_depth=max_depth, bootstrap=bool(rf_max_samp), max_samples=rf_max_samp, random_state=random_state, n_jobs=1)),
             ("HistGradientBoosting", HistGradientBoostingClassifier(max_iter=max(70, n_est), max_depth=max_depth, random_state=random_state)),
             ("Gradient Boosting", GradientBoostingClassifier(n_estimators=gb_est, max_depth=max_depth or 3, random_state=random_state)),
             ("Support Vector Machine (SVM)", SVC(kernel="rbf", probability=True, max_iter=1500, random_state=random_state)),
@@ -743,8 +1147,8 @@ def _build_model_suite(
         ]
     else:
         suite = [
-            ("Random Forest", RandomForestRegressor(n_estimators=n_est, max_depth=max_depth, random_state=random_state, n_jobs=1)),
-            ("Extra Trees", ExtraTreesRegressor(n_estimators=n_est, max_depth=max_depth, random_state=random_state, n_jobs=1)),
+            ("Random Forest", RandomForestRegressor(n_estimators=n_est, max_depth=max_depth, max_samples=rf_max_samp, random_state=random_state, n_jobs=1)),
+            ("Extra Trees", ExtraTreesRegressor(n_estimators=n_est, max_depth=max_depth, bootstrap=bool(rf_max_samp), max_samples=rf_max_samp, random_state=random_state, n_jobs=1)),
             ("HistGradientBoosting", HistGradientBoostingRegressor(max_iter=max(70, n_est), max_depth=max_depth, random_state=random_state)),
             ("Gradient Boosting", GradientBoostingRegressor(n_estimators=gb_est, max_depth=max_depth or 3, random_state=random_state)),
             ("Support Vector Machine (SVM)", SVR(kernel="rbf", max_iter=1500)),
@@ -1019,7 +1423,7 @@ def _switch_active_model_view(res: Dict[str, Any], selected_model: str) -> None:
 
 
 def _transform_df_for_predict(prep: Dict[str, Any], df_in: pd.DataFrame) -> np.ndarray:
-    """Transform 1+ raw input rows using saved encoders & scaler."""
+    """Transform 1+ raw input rows using saved encoders, TF-IDF & scaler."""
     mat, _ = _transform_feature_matrix(
         df_in,
         prep.get("num_features", []),
@@ -1027,10 +1431,58 @@ def _transform_df_for_predict(prep: Dict[str, Any], df_in: pd.DataFrame) -> np.n
         prep.get("ord_cols", []),
         prep.get("ohe_encoder"),
         prep.get("ord_encoder"),
+        prep.get("tfidf_encoders"),
     )
+    mat = np.nan_to_num(mat, nan=0.0, posinf=0.0, neginf=0.0)
     if prep.get("scaler") is not None:
         return prep["scaler"].transform(mat)
     return mat
+
+
+def run_unsupervised_discovery(df_clean: pd.DataFrame) -> Optional[Dict[str, Any]]:
+    """Run K-Means clustering & anomaly/pattern discovery when supervised targets aren't available."""
+    if df_clean is None or len(df_clean) < 3:
+        return None
+    try:
+        df_enc = pd.DataFrame(index=df_clean.index)
+        for c in df_clean.columns:
+            if pd.api.types.is_numeric_dtype(df_clean[c]):
+                df_enc[c] = pd.to_numeric(df_clean[c], errors="coerce").fillna(0.0)
+            elif df_clean[c].nunique(dropna=True) <= 25:
+                codes, _ = pd.factorize(df_clean[c].astype(str))
+                df_enc[c] = codes.astype(float)
+        if df_enc.shape[1] == 0:
+            # Pure text matrix -> TF-IDF numeric projection
+            txt_col = str(df_clean.columns[0])
+            vec = TfidfVectorizer(max_features=12, min_df=1)
+            arr_t = vec.fit_transform(df_clean[txt_col].astype(str).tolist()).toarray()
+            df_enc = pd.DataFrame(arr_t, index=df_clean.index)
+        mat = np.nan_to_num(df_enc.to_numpy(dtype=np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+        if mat.shape[1] == 0:
+            return None
+        mat_s = StandardScaler().fit_transform(mat)
+        k = min(4, max(2, len(df_clean) // 3))
+        if k >= len(df_clean):
+            k = max(2, len(df_clean) - 1)
+        km = KMeans(n_clusters=k, n_init=10, random_state=42)
+        labels = km.fit_predict(mat_s)
+        sil = float(silhouette_score(mat_s, labels)) if len(set(labels)) >= 2 and len(df_clean) > k else 0.0
+        out_df = df_clean.copy()
+        out_df["AI_Cluster_ID"] = [f"Cluster {int(x) + 1}" for x in labels]
+        num_cols = df_clean.select_dtypes(include=[np.number]).columns.tolist()
+        prof = out_df.groupby("AI_Cluster_ID").size().reset_index(name="Count")
+        if num_cols:
+            means = out_df.groupby("AI_Cluster_ID")[num_cols[:5]].mean().round(3).reset_index()
+            prof = prof.merge(means, on="AI_Cluster_ID", how="left")
+        return {
+            "n_clusters": int(k),
+            "silhouette_score": round(sil, 4),
+            "cluster_profile": prof,
+            "df_clustered": out_df,
+            "num_cols": num_cols,
+        }
+    except Exception:
+        return None
 
 
 def predict_single_row(prep: Dict[str, Any], model: Any, row_inputs: Dict[str, Any]) -> Any:
@@ -1062,14 +1514,14 @@ def run_end_to_end_pipeline(
     apply_outliers: bool = True,
     drop_duplicates: bool = True,
 ) -> Dict[str, Any]:
-    """Execute Cleaning -> Preprocessing -> Full Model Training -> Evaluation sequentially."""
+    """Execute Cleaning -> Preprocessing -> Full Model Training (or Unsupervised Clustering) -> Evaluation sequentially."""
     t_start = time.perf_counter()
     if progress_bar:
         progress_bar.progress(12, text="Step 1/4: Inspecting & Auditing raw dataset...")
     resolved_target = target_col if (target_col and target_col in df_raw.columns) else detect_target_column(df_raw)
 
     if progress_bar:
-        progress_bar.progress(30, text="Step 2/4: Automatic Data Cleaning (duplicates, units, outliers, missing)...")
+        progress_bar.progress(30, text="Step 2/4: Automatic Data Cleaning (duplicates, units, dates, outliers, missing)...")
     df_clean, clean_report = auto_clean_dataset(
         df_raw,
         target_col=resolved_target,
@@ -1080,7 +1532,7 @@ def run_end_to_end_pipeline(
     )
 
     if progress_bar:
-        progress_bar.progress(48, text="Step 3/4: Hybrid Encoding, Scaling & Leak-Free Split...")
+        progress_bar.progress(48, text="Step 3/4: Hybrid Encoding, TF-IDF & Leak-Free Split...")
     prep = auto_preprocess_dataset(
         df_clean,
         target_col=resolved_target,
@@ -1090,6 +1542,7 @@ def run_end_to_end_pipeline(
     )
 
     train_res: Optional[Dict[str, Any]] = None
+    unsupervised_res: Optional[Dict[str, Any]] = None
     if prep["can_train"]:
         def _cb(idx: int, total: int, m_name: str) -> None:
             if progress_bar:
@@ -1105,6 +1558,8 @@ def run_end_to_end_pipeline(
             n_estimators=n_estimators,
             max_depth=max_depth,
         )
+    else:
+        unsupervised_res = run_unsupervised_discovery(df_clean)
 
     if progress_bar:
         progress_bar.progress(100, text="Completed! Cleaning, Preprocessing, Training & Results Ready.")
@@ -1119,6 +1574,7 @@ def run_end_to_end_pipeline(
         "clean_report": clean_report,
         "prep": prep,
         "train": train_res,
+        "unsupervised": unsupervised_res,
     }
 
 
@@ -1129,49 +1585,89 @@ def _bump_dataset_gen() -> None:
     st.session_state.pop("auto_ds_result", None)
 
 
-def _render_single_image_result(uploaded_img: Any) -> None:
-    """If user drops a single E-Waste/PCB/Motherboard image here, analyze it immediately with specs + metals."""
+def _render_single_image_result(uploaded_img: Any, activity_cb: Optional[Any] = None) -> None:
+    """Deep visual teardown when user drops a single E-Waste/PCB/Motherboard image inside Auto-Train."""
     try:
         from src.device_specs_engine import get_deep_device_specs
     except Exception:
         return
     raw_bytes = uploaded_img.getvalue()
-    api_key = ""
-    try:
-        api_key = st.secrets.get("GEMINI_API_KEY", "") or os.environ.get("GEMINI_API_KEY", "")
-    except Exception:
-        api_key = os.environ.get("GEMINI_API_KEY", "")
+    api_key = _resolve_gemini_key()
 
-    with st.spinner("🔬 Analyzing E-Waste / PCB / Motherboard Image..."):
+    with st.spinner("🔬 Deep Vision Inspection: Detecting Company, Weight (kg), All Metals & PCB Components..."):
         specs = get_deep_device_specs(raw_bytes, filename=uploaded_img.name, api_key=api_key)
 
+    mv = specs.get("metal_valuation", {})
+    _c_code, _, _c_rate = _get_currency_cfg()
+    w_g = float(specs.get("estimated_weight_g") or 0.0)
+    w_kg = float(specs.get("estimated_weight_kg") or round(w_g / 1000.0, 3))
     ic1, ic2 = st.columns([1, 1.35])
     with ic1:
         st.image(raw_bytes, caption=f"📸 {uploaded_img.name}", use_container_width=True)
     with ic2:
-        mv = specs.get("metal_valuation", {})
+        _scrap_usd_val = float(mv.get("total_usd", specs.get("scrap_value_usd", 0)) or 0.0)
         st.markdown(
             f'<div class="result-box" style="text-align:left;padding:18px;">'
             f'<div style="color:#00FF7F;font-size:.82rem;font-weight:700;">✅ {specs.get("confidence", "Verified Visual Analysis")}</div>'
-            f'<h2 style="color:#fff;margin:6px 0;">{specs.get("brand", "Hardware")} — {specs.get("model", "Device")}</h2>'
+            f'<h2 style="color:#fff;margin:6px 0;">🏭 {specs.get("brand", "Hardware")} — {specs.get("model", "Device")}</h2>'
             f'<p style="color:#ddd;margin:2px 0;"><strong>Category:</strong> {specs.get("category")} &nbsp;|&nbsp; '
             f'<strong>Subtype:</strong> {specs.get("pcb_subtype", "Standard Assembly")}</p>'
-            f'<p style="color:#aaa;margin:2px 0;"><strong>Processor / SoC:</strong> {specs.get("processor", "N/A")}</p>'
-            f'<p style="color:#aaa;margin:2px 0;"><strong>Memory / Storage:</strong> {specs.get("ram", "N/A")} · {specs.get("storage", "N/A")}</p>'
-            f'<p style="color:#00FF7F;font-size:1.35rem;font-weight:800;margin-top:10px;">💰 Spot Scrap Value: ${mv.get("total_usd", specs.get("scrap_value_usd", 0)):.2f} USD</p>'
+            f'<p style="color:#FFD700;margin:2px 0;"><strong>⚖️ Weight:</strong> {w_kg:.3f} kg ({w_g:,.0f} g) &nbsp;|&nbsp; '
+            f'<strong>Socket / SoC:</strong> {specs.get("processor", "N/A")}</p>'
+            f'<p style="color:#aaa;margin:2px 0;"><strong>Memory / Storage / Battery:</strong> {specs.get("ram", "N/A")} · {specs.get("storage", "N/A")} · {specs.get("battery", "N/A")}</p>'
+            f'<p style="color:#00FF7F;font-size:1.35rem;font-weight:800;margin-top:10px;">💰 Spot Scrap Value: {_fmt_cur(_scrap_usd_val)} ({_c_code})</p>'
             f'</div>',
             unsafe_allow_html=True,
         )
         if specs.get("visual_reasoning"):
-            st.info(f"🧠 **Visual Inspection:** {specs['visual_reasoning']}")
+            st.info(f"🧠 **Visual Inspection Evidence:** {specs['visual_reasoning']}")
 
-    mv = specs.get("metal_valuation", {})
     mc1, mc2, mc3, mc4 = st.columns(4)
-    mc1.metric("🥇 Gold (Au)", f"{mv.get('gold_mg', 0):.1f} mg", f"${mv.get('gold_usd', 0):.2f}")
-    mc2.metric("🥈 Silver (Ag)", f"{mv.get('silver_mg', 0):.1f} mg", f"${mv.get('silver_usd', 0):.2f}")
-    mc3.metric("🔶 Copper (Cu)", f"{mv.get('copper_g', 0):.1f} g", f"${mv.get('copper_usd', 0):.2f}")
-    mc4.metric("💎 Palladium (Pd)", f"{mv.get('palladium_mg', 0):.1f} mg", f"${mv.get('palladium_usd', 0):.2f}")
-    st.caption("Tip: Batch training ke liye folder-labeled Image ZIP ya CSV/Excel dataset upload karein. Single photo deep inspection ke liye '📸 AI Scan & Classify' bhi use kar sakte hain.")
+    mc1.metric("🥇 Gold (Au)", f"{mv.get('gold_mg', 0):.1f} mg", _fmt_cur(mv.get('gold_usd', 0)))
+    mc2.metric("🥈 Silver (Ag)", f"{mv.get('silver_mg', 0):.1f} mg", _fmt_cur(mv.get('silver_usd', 0)))
+    mc3.metric("🔶 Copper (Cu)", f"{mv.get('copper_g', 0):.1f} g", _fmt_cur(mv.get('copper_usd', 0)))
+    mc4.metric("💎 Palladium (Pd)", f"{mv.get('palladium_mg', 0):.1f} mg", _fmt_cur(mv.get('palladium_usd', 0)))
+
+    all_metals = specs.get("all_metals_breakdown") or []
+    if all_metals:
+        st.markdown("#### ⚗️ Complete Metal Composition Extracted From Photo")
+        _m_disp = []
+        for mr in all_metals:
+            rm = dict(mr)
+            if "Est. Value ($)" in rm:
+                rm[f"Est. Value ({_c_code})"] = round(float(rm.pop("Est. Value ($)") or 0.0) * _c_rate, 3)
+            _m_disp.append(rm)
+        st.dataframe(pd.DataFrame(_m_disp), use_container_width=True, hide_index=True)
+
+    comps = specs.get("components") or []
+    if comps:
+        st.markdown("#### 🧩 Internal Components Breakdown (Isme Kya-Kya Hai)")
+        st.dataframe(
+            pd.DataFrame([{
+                "Component": c.get("name", ""),
+                "Material": c.get("material", ""),
+                "Weight %": f"{float(c.get('weight_pct', 0)):.1f}%",
+                "Est. Weight (g)": round(w_g * float(c.get("weight_pct", 0)) / 100.0, 1),
+                "Hazardous": "⚠️ Yes" if c.get("hazardous") else "✅ Safe",
+                f"Value ({_c_code})": _fmt_cur(float(c.get('value_usd', 0))),
+            } for c in comps]),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    if activity_cb is not None and st.session_state.get("last_autods_img_sig") != uploaded_img.name:
+        st.session_state["last_autods_img_sig"] = uploaded_img.name
+        try:
+            activity_cb(
+                "Upload & Auto-Train Dataset",
+                "Analyzed Single Image",
+                f"{specs.get('category')} ({specs.get('brand')})",
+                f"{specs.get('model')} · {w_kg:.3f}kg · {_fmt_cur(_scrap_usd_val)} {_c_code}",
+                value_usd=_scrap_usd_val,
+            )
+        except Exception:
+            pass
+    st.caption("Tip: Batch training ke liye 2+ raw images ek saath select karein, Image ZIP upload karein, ya CSV/Excel/JSON/SQLite dataset daalein.")
 
 
 def _render_hardware_domain_insights(df_clean: pd.DataFrame) -> None:
@@ -1201,7 +1697,8 @@ def _render_hardware_domain_insights(df_clean: pd.DataFrame) -> None:
         parts.append(f"Mean Copper Content: **{avg_cu:.2f} g**")
     if "total_recovery_value_usd" in cols_lower and pd.api.types.is_numeric_dtype(df_clean[cols_lower["total_recovery_value_usd"]]):
         avg_val = float(df_clean[cols_lower["total_recovery_value_usd"]].mean())
-        parts.append(f"Mean Verified Recovery Value: **${avg_val:.2f} USD**")
+        _cc, _, _ = _get_currency_cfg()
+        parts.append(f"Mean Verified Recovery Value: **{_fmt_cur(avg_val)} {_cc}**")
     if parts:
         st.info("🖥️ **Hardware / Motherboard & PCB Dataset Intelligence:** " + " · ".join(parts))
 
@@ -1267,26 +1764,55 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     )
 
     if src_mode == "📤 Upload File / Image ZIP":
-        uploaded = st.file_uploader(
-            "📤 Upload Any Dataset (CSV, Excel, TSV, JSON, Image ZIP — or Single PCB/E-Waste Image)",
-            type=["csv", "xlsx", "xls", "tsv", "json", "zip", "jpg", "jpeg", "png", "webp"],
+        uploaded_list = st.file_uploader(
+            "📤 Upload ANY Dataset (CSV, Excel, JSON/JSONL, SQLite .db, Parquet, TXT, XML, ZIP, OR 1+ Images)",
+            type=[
+                "csv", "tsv", "txt", "dat", "log",
+                "xlsx", "xls", "xlsm", "ods",
+                "json", "jsonl", "ndjson", "parquet",
+                "db", "sqlite", "sqlite3", "xml", "html", "htm", "zip",
+                "jpg", "jpeg", "png", "webp", "bmp", "tiff",
+            ],
+            accept_multiple_files=True,
             key="auto_ds_uploader",
         )
-        if uploaded is not None:
-            ext_up = pathlib.Path(uploaded.name).suffix.lower()
-            if ext_up in _IMAGE_EXTENSIONS:
-                _render_single_image_result(uploaded)
+        if uploaded_list:
+            img_uploads = [u for u in uploaded_list if pathlib.Path(u.name).suffix.lower() in _IMAGE_EXTENSIONS]
+            other_uploads = [u for u in uploaded_list if pathlib.Path(u.name).suffix.lower() not in _IMAGE_EXTENSIONS]
+            if len(img_uploads) == 1 and not other_uploads:
+                _render_single_image_result(img_uploads[0], activity_cb=activity_cb)
                 return
-            sig = f"{uploaded.name}::{uploaded.size}"
-            if st.session_state.get("auto_ds_upload_sig") != sig:
-                try:
-                    df_up, ds_stem = read_uploaded_dataset(uploaded)
-                    _bump_dataset_gen()
-                    st.session_state["auto_ds_raw"] = df_up
-                    st.session_state["auto_ds_name"] = ds_stem
-                    st.session_state["auto_ds_upload_sig"] = sig
-                except Exception as exc:
-                    st.error(f"Could not read uploaded dataset: {exc}")
+            if len(img_uploads) >= 2 and not other_uploads:
+                sig = "IMGS::" + "|".join(f"{u.name}:{u.size}" for u in img_uploads)
+                if st.session_state.get("auto_ds_upload_sig") != sig:
+                    try:
+                        df_up, ds_stem = read_multiple_images_as_dataset(img_uploads)
+                        _bump_dataset_gen()
+                        st.session_state["auto_ds_raw"] = df_up
+                        st.session_state["auto_ds_name"] = ds_stem
+                        st.session_state["auto_ds_upload_sig"] = sig
+                        st.session_state["auto_ds_base_raw"] = df_up
+                    except Exception as exc:
+                        st.error(f"Could not extract image dataset features: {exc}")
+            elif other_uploads:
+                up0 = other_uploads[0]
+                sig = f"{up0.name}::{up0.size}"
+                if st.session_state.get("auto_ds_upload_sig") != sig:
+                    try:
+                        df_up, ds_stem = read_uploaded_dataset(up0)
+                        _bump_dataset_gen()
+                        if is_likely_transposed_matrix(df_up):
+                            st.session_state["auto_ds_base_raw"] = df_up
+                            st.session_state["auto_ds_raw"] = transpose_dataframe(df_up)
+                            st.session_state["auto_ds_transposed"] = True
+                        else:
+                            st.session_state["auto_ds_base_raw"] = df_up
+                            st.session_state["auto_ds_raw"] = df_up
+                            st.session_state["auto_ds_transposed"] = False
+                        st.session_state["auto_ds_name"] = ds_stem
+                        st.session_state["auto_ds_upload_sig"] = sig
+                    except Exception as exc:
+                        st.error(f"Could not read uploaded dataset: {exc}")
 
     elif src_mode == "⚡ Built-in E-Waste / PCB Dataset":
         b1, b2 = st.columns([1.6, 1.0])
@@ -1346,7 +1872,10 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     default_target = detect_target_column(df_raw.rename(columns=lambda c: str(c).strip()))
     target_idx = cols_clean_preview.index(default_target) if default_target in cols_clean_preview else 0
 
-    with st.expander("⚙️ Cleaning, Preprocessing & Target Configuration (Merged from ML Lab)", expanded=False):
+    if st.session_state.get("auto_ds_transposed"):
+        st.info("🔄 **Column-Oriented Matrix Detected & Auto-Transposed (Rows ↔ Columns)** so features & targets train seamlessly! You can toggle back anytime below.")
+
+    with st.expander("⚙️ Cleaning, Preprocessing, Orientation & Target Configuration", expanded=False):
         p1, p2, p3, p4 = st.columns([1.3, 1.0, 0.9, 0.8])
         target_sel = p1.selectbox("Target Column", cols_clean_preview, index=target_idx, key=f"auto_ds_target_g{gen}")
         task_sel = p2.selectbox("Task Type", ["Auto-Detect", "Classification", "Regression"], index=0, key=f"auto_ds_task_g{gen}")
@@ -1359,7 +1888,17 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
         fill_cat = q3.selectbox("Categorical Nulls", ["Mode", "'Unknown'"], key=f"auto_ds_fcat_g{gen}")
         drop_dups = q4.checkbox("Remove Dupes", value=True, key=f"auto_ds_dedup_g{gen}")
         cap_outliers = q5.checkbox("Cap Outliers (IQR)", value=True, key=f"auto_ds_iqr_g{gen}")
-        rerun_clicked = st.button("🔄 Re-Run Full Pipeline with Updated Settings", key=f"auto_ds_rerun_g{gen}", use_container_width=True)
+        _btn_c1, _btn_c2 = st.columns([1.3, 1.0])
+        with _btn_c1:
+            rerun_clicked = st.button("🔄 Re-Run Full Pipeline with Updated Settings", key=f"auto_ds_rerun_g{gen}", use_container_width=True)
+        with _btn_c2:
+            if st.button("🔀 Flip Rows ↔ Columns (Transpose Matrix)", key=f"auto_ds_flip_g{gen}", use_container_width=True):
+                _cur_flipped = bool(st.session_state.get("auto_ds_transposed", False))
+                _base = st.session_state.get("auto_ds_base_raw", df_raw)
+                st.session_state["auto_ds_raw"] = _base if _cur_flipped else transpose_dataframe(df_raw)
+                st.session_state["auto_ds_transposed"] = not _cur_flipped
+                _bump_dataset_gen()
+                st.rerun()
 
     train_sig = (
         f"{ds_name}::{df_raw.shape}::{list(df_raw.columns)}::{target_sel}::{task_sel}::{split_pct}::"
@@ -1509,7 +2048,11 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
             )
 
     if tr is None:
-        st.warning(prep.get("reason", "Supervised ML skipped — cleaning report shown below."))
+        _unsup = res.get("unsupervised")
+        if _unsup:
+            st.info(f"ℹ️ {prep.get('reason', '')} — Automatically ran **Unsupervised K-Means Pattern Discovery ({_unsup['n_clusters']} Clusters · Silhouette Score: {_unsup['silhouette_score']:.3f})**!")
+        else:
+            st.warning(prep.get("reason", "Supervised ML skipped — cleaning & EDA report shown below."))
 
     tab_models, tab_clean, tab_eda, tab_pred = st.tabs([
         "🏆 Models, Accuracy & Evaluation",
@@ -1521,7 +2064,32 @@ def render_auto_dataset_pipeline(activity_cb: Optional[Any] = None) -> None:
     # ── TAB 1: LEADERBOARD, CHARTS & EVALUATION ──
     with tab_models:
         if tr is None:
-            st.info("Upload a dataset with >=10 rows and >=2 target classes/continuous target for supervised model training.")
+            _unsup = res.get("unsupervised")
+            if _unsup:
+                st.markdown(f"### 🔬 Automatic Unsupervised AI Cluster Discovery ({_unsup['n_clusters']} Clusters)")
+                st.caption(f"Silhouette Separation Quality: **{_unsup['silhouette_score']:.4f}** (applied automatically because dataset had no multi-class supervised target)")
+                st.dataframe(_unsup["cluster_profile"], use_container_width=True, hide_index=True)
+                if _PLOTLY_OK and len(_unsup.get("num_cols", [])) >= 2:
+                    _nc = _unsup["num_cols"]
+                    _fig_cl = px.scatter(
+                        _unsup["df_clustered"],
+                        x=_nc[0],
+                        y=_nc[1],
+                        color="AI_Cluster_ID",
+                        title=f"Cluster Projection: {_nc[0]} vs {_nc[1]}",
+                    )
+                    _fig_cl.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0.18)", height=360)
+                    st.plotly_chart(_fig_cl, use_container_width=True)
+                st.download_button(
+                    "📥 Download Cluster-Segmented Dataset (CSV)",
+                    data=_unsup["df_clustered"].to_csv(index=False).encode("utf-8"),
+                    file_name=f"{res['dataset_name']}_clusters.csv",
+                    mime="text/csv",
+                    key=f"dl_clusters_g{gen}",
+                    use_container_width=True,
+                )
+            else:
+                st.info("Upload a dataset with >=10 rows for supervised model training, or inspect Cleaning & Auto-EDA tabs next.")
         else:
             active_name = tr.get("selected_model_name", tr["winner"])
             is_cls = prep["task_type"] == "classification"

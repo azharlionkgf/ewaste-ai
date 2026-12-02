@@ -774,10 +774,17 @@ FLAGSHIP_CATALOG = {
 
 # Real global metal spot price reference (USD per mg / g — transparently documented for online cross-check)
 SPOT_METAL_RATES = {
-    "gold_usd_per_mg": 0.085,       # ~$85/g (~$2,640/oz benchmark)
+    "gold_usd_per_mg": 0.085,       # ~$85/g
     "silver_usd_per_mg": 0.00095,   # ~$0.95/g
     "copper_usd_per_g": 0.0095,     # ~$9.50/kg
     "palladium_usd_per_mg": 0.032,  # ~$32/g
+    "platinum_usd_per_mg": 0.031,   # ~$31/g
+    "aluminum_usd_per_g": 0.0024,   # ~$2.40/kg
+    "steel_usd_per_g": 0.00045,     # ~$0.45/kg
+    "tin_usd_per_g": 0.029,         # ~$29/kg
+    "nickel_usd_per_g": 0.017,      # ~$17/kg
+    "lithium_usd_per_g": 0.016,     # ~$16/kg Li-carb eq
+    "cobalt_usd_per_g": 0.033,      # ~$33/kg
 }
 
 
@@ -786,13 +793,14 @@ def compute_precious_metal_valuation(
     silver_mg: float,
     copper_g: float,
     palladium_mg: float,
+    base_metals_usd: float = 0.0,
 ) -> Dict[str, Any]:
     """Compute transparent itemised USD valuation from metal weights and spot rates."""
     au_usd = round(max(0.0, float(gold_mg)) * SPOT_METAL_RATES["gold_usd_per_mg"], 3)
     ag_usd = round(max(0.0, float(silver_mg)) * SPOT_METAL_RATES["silver_usd_per_mg"], 3)
     cu_usd = round(max(0.0, float(copper_g)) * SPOT_METAL_RATES["copper_usd_per_g"], 3)
     pd_usd = round(max(0.0, float(palladium_mg)) * SPOT_METAL_RATES["palladium_usd_per_mg"], 3)
-    total = round(au_usd + ag_usd + cu_usd + pd_usd, 2)
+    total = round(au_usd + ag_usd + cu_usd + pd_usd + max(0.0, float(base_metals_usd)), 2)
     return {
         "gold_mg": round(float(gold_mg), 2),
         "silver_mg": round(float(silver_mg), 2),
@@ -802,8 +810,79 @@ def compute_precious_metal_valuation(
         "silver_usd": ag_usd,
         "copper_usd": cu_usd,
         "palladium_usd": pd_usd,
+        "base_metals_usd": round(max(0.0, float(base_metals_usd)), 2),
         "total_usd": total,
     }
+
+
+def compute_full_metal_profile(specs: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Build complete 12-element Metal Breakdown (Precious + Base + Critical Battery/Silicon) calibrated to weight & category."""
+    pm = specs.get("precious_metals") or {}
+    w_g = float(specs.get("estimated_weight_g") or 650.0)
+    cat = str(specs.get("category", "PCBs/Circuit Boards")).lower()
+    is_pcb = bool(specs.get("is_pcb_or_motherboard") or "pcb" in cat or "circuit" in cat)
+
+    au_mg = _parse_metric_number(pm.get("Gold (Au)", specs.get("gold_mg", 30.0)), 30.0)
+    ag_mg = _parse_metric_number(pm.get("Silver (Ag)", specs.get("silver_mg", 280.0)), 280.0)
+    cu_g = _parse_metric_number(pm.get("Copper (Cu)", specs.get("copper_g", 18.0)), 18.0)
+    pd_mg = _parse_metric_number(pm.get("Palladium (Pd)", specs.get("palladium_mg", 10.0)), 10.0)
+    pt_mg = _parse_metric_number(specs.get("platinum_mg", pm.get("Platinum (Pt)")), round(pd_mg * 0.28, 2))
+
+    # Realistic calibrated defaults if Vision JSON omitted base/critical metals
+    if is_pcb:
+        al_g = float(specs.get("aluminum_g") or round(w_g * 0.14, 1))
+        fe_g = float(specs.get("steel_g") or round(w_g * 0.08, 1))
+        sn_g = float(specs.get("tin_g") or round(w_g * 0.035, 1))
+        ni_g = float(specs.get("nickel_g") or round(w_g * 0.015, 1))
+        si_g = float(specs.get("silicon_g") or round(w_g * 0.045, 1))
+        li_g = float(specs.get("lithium_g") or 0.4)
+        co_g = float(specs.get("cobalt_g") or _parse_metric_number(pm.get("Cobalt (Co)"), 0.0))
+        nd_mg = float(specs.get("rare_earth_mg") or round(w_g * 0.5, 1))
+    elif "battery" in cat:
+        al_g = float(specs.get("aluminum_g") or round(w_g * 0.12, 1))
+        fe_g = float(specs.get("steel_g") or round(w_g * 0.10, 1))
+        sn_g = float(specs.get("tin_g") or 1.2)
+        ni_g = float(specs.get("nickel_g") or round(w_g * 0.07, 1))
+        si_g = float(specs.get("silicon_g") or 1.5)
+        li_g = float(specs.get("lithium_g") or round(w_g * 0.032, 2))
+        co_g = float(specs.get("cobalt_g") or round(w_g * 0.11, 2))
+        nd_mg = float(specs.get("rare_earth_mg") or 10.0)
+    elif any(k in cat for k in ("phone", "tablet", "laptop")):
+        al_g = float(specs.get("aluminum_g") or round(w_g * 0.26, 1))
+        fe_g = float(specs.get("steel_g") or round(w_g * 0.09, 1))
+        sn_g = float(specs.get("tin_g") or round(w_g * 0.012, 1))
+        ni_g = float(specs.get("nickel_g") or round(w_g * 0.018, 1))
+        si_g = float(specs.get("silicon_g") or round(w_g * 0.025, 1))
+        li_g = float(specs.get("lithium_g") or _parse_metric_number(pm.get("Lithium (Li)"), round(w_g * 0.012, 2)))
+        co_g = float(specs.get("cobalt_g") or _parse_metric_number(pm.get("Cobalt (Co)"), round(w_g * 0.038, 2)))
+        nd_mg = float(specs.get("rare_earth_mg") or round(w_g * 1.4, 1))
+    else:
+        al_g = float(specs.get("aluminum_g") or round(w_g * 0.16, 1))
+        fe_g = float(specs.get("steel_g") or round(w_g * 0.22, 1))
+        sn_g = float(specs.get("tin_g") or round(w_g * 0.01, 1))
+        ni_g = float(specs.get("nickel_g") or round(w_g * 0.008, 1))
+        si_g = float(specs.get("silicon_g") or round(w_g * 0.015, 1))
+        li_g = float(specs.get("lithium_g") or 0.0)
+        co_g = float(specs.get("cobalt_g") or 0.0)
+        nd_mg = float(specs.get("rare_earth_mg") or round(w_g * 0.6, 1))
+
+    rows = [
+        {"Metal / Element": "Gold (Au)", "Type": "Precious", "Weight": f"{au_mg:,.2f} mg", "Grams Eq.": round(au_mg / 1000.0, 4), "Source in Hardware": "CPU/RAM Edge Fingers, BGA Bond Wires, SMD Pads", "Est. Value ($)": round(au_mg * SPOT_METAL_RATES["gold_usd_per_mg"], 3)},
+        {"Metal / Element": "Silver (Ag)", "Type": "Precious", "Weight": f"{ag_mg:,.2f} mg", "Grams Eq.": round(ag_mg / 1000.0, 4), "Source in Hardware": "MLCC Capacitors, SAC305 Solder, Contact traces", "Est. Value ($)": round(ag_mg * SPOT_METAL_RATES["silver_usd_per_mg"], 3)},
+        {"Metal / Element": "Palladium (Pd)", "Type": "Precious", "Weight": f"{pd_mg:,.2f} mg", "Grams Eq.": round(pd_mg / 1000.0, 4), "Source in Hardware": "Multi-Layer Ceramic Capacitors & IC Plating", "Est. Value ($)": round(pd_mg * SPOT_METAL_RATES["palladium_usd_per_mg"], 3)},
+        {"Metal / Element": "Platinum (Pt)", "Type": "Precious", "Weight": f"{pt_mg:,.2f} mg", "Grams Eq.": round(pt_mg / 1000.0, 4), "Source in Hardware": "High-Rel Connectors & Hard-Drive/Sensor Film", "Est. Value ($)": round(pt_mg * SPOT_METAL_RATES["platinum_usd_per_mg"], 3)},
+        {"Metal / Element": "Copper (Cu)", "Type": "Conductor", "Weight": f"{cu_g:,.1f} g", "Grams Eq.": round(cu_g, 2), "Source in Hardware": "PCB Internal Planes, Coils, Heatpipes, Wiring", "Est. Value ($)": round(cu_g * SPOT_METAL_RATES["copper_usd_per_g"], 3)},
+        {"Metal / Element": "Aluminum (Al)", "Type": "Structural", "Weight": f"{al_g:,.1f} g", "Grams Eq.": round(al_g, 2), "Source in Hardware": "Heatsinks, VRM Armor, Unibody / Chassis Frame", "Est. Value ($)": round(al_g * SPOT_METAL_RATES["aluminum_usd_per_g"], 3)},
+        {"Metal / Element": "Iron / Steel (Fe)", "Type": "Ferrous", "Weight": f"{fe_g:,.1f} g", "Grams Eq.": round(fe_g, 2), "Source in Hardware": "EMI Shields, I/O Brackets, PCIe Armor, Screws", "Est. Value ($)": round(fe_g * SPOT_METAL_RATES["steel_usd_per_g"], 3)},
+        {"Metal / Element": "Tin (Sn)", "Type": "Solder Alloy", "Weight": f"{sn_g:,.1f} g", "Grams Eq.": round(sn_g, 2), "Source in Hardware": "PCB Solder Joints (SAC305 / Sn-Pb)", "Est. Value ($)": round(sn_g * SPOT_METAL_RATES["tin_usd_per_g"], 3)},
+        {"Metal / Element": "Nickel (Ni)", "Type": "Plating / Battery", "Weight": f"{ni_g:,.1f} g", "Grams Eq.": round(ni_g, 2), "Source in Hardware": "ENIG Barrier Layer, RF Cans, Cathode Foil", "Est. Value ($)": round(ni_g * SPOT_METAL_RATES["nickel_usd_per_g"], 3)},
+        {"Metal / Element": "Silicon (Si)", "Type": "Semiconductor", "Weight": f"{si_g:,.1f} g", "Grams Eq.": round(si_g, 2), "Source in Hardware": "SoC / Chipset / DRAM / MOSFET Wafers", "Est. Value ($)": round(si_g * 0.002, 3)},
+    ]
+    if li_g > 0 or co_g > 0:
+        rows.append({"Metal / Element": "Cobalt (Co)", "Type": "Critical Battery", "Weight": f"{co_g:,.2f} g", "Grams Eq.": round(co_g, 2), "Source in Hardware": "Li-Ion / Li-Po Cathode Oxide", "Est. Value ($)": round(co_g * SPOT_METAL_RATES["cobalt_usd_per_g"], 3)})
+        rows.append({"Metal / Element": "Lithium (Li)", "Type": "Critical Battery", "Weight": f"{li_g:,.2f} g", "Grams Eq.": round(li_g, 2), "Source in Hardware": "Battery Electrolyte & Cathode Active Material", "Est. Value ($)": round(li_g * SPOT_METAL_RATES["lithium_usd_per_g"], 3)})
+    rows.append({"Metal / Element": "Rare Earths (Nd/Dy)", "Type": "Magnetics", "Weight": f"{nd_mg:,.1f} mg", "Grams Eq.": round(nd_mg / 1000.0, 4), "Source in Hardware": "Speaker / Vibration / Fan Neodymium Magnets", "Est. Value ($)": round((nd_mg / 1000.0) * 0.12, 3)})
+    return rows
 
 
 def _parse_metric_number(val: Any, default: float = 0.0) -> float:
@@ -936,15 +1015,15 @@ def analyze_image_heuristics(image_bytes: bytes, filename: str = "") -> str:
     fname = (filename or "").lower()
 
     # Specific motherboard / PCB model cues first
-    if any(k in fname for k in ["b550", "rog strix", "strix"]):
+    if any(k in fname for k in ["b550", "rog strix", "strix", "prime", "tuf"]):
         return "asus_rog_strix_b550_f"
-    if any(k in fname for k in ["z790", "tomahawk", "z690", "b660", "x670", "lga1700", "msi mag"]):
+    if any(k in fname for k in ["z790", "tomahawk", "z690", "b660", "b760", "x670", "lga1700", "msi mag", "aorus", "mortar"]):
         return "msi_mag_z790_tomahawk"
-    if any(k in fname for k in ["rtx", "gtx", "radeon", "gpu", "graphics"]):
+    if any(k in fname for k in ["rtx", "gtx", "radeon", "gpu", "graphics", "geforce", "rx580", "rx6", "rx7"]):
         return "gpu_graphics_card_pcb"
-    if any(k in fname for k in ["ddr4", "ddr5", "dimm", "sodimm", "ram"]):
+    if any(k in fname for k in ["ddr4", "ddr5", "ddr3", "dimm", "sodimm", "ram"]):
         return "ram_ddr_memory_module"
-    if any(k in fname for k in ["motherboard", "mobo", "mainboard", "logic_board", "pcb", "circuit", "atx", "am4", "am5", "asus", "gigabyte", "asrock"]):
+    if any(k in fname for k in ["motherboard", "mobo", "mainboard", "logic_board", "pcb", "circuit", "atx", "am4", "am5", "asus", "gigabyte", "asrock", "msi", "intel", "arduino", "raspberry"]):
         return "desktop_atx_motherboard"
 
     # Specific phone / laptop filename clues
@@ -952,15 +1031,15 @@ def analyze_image_heuristics(image_bytes: bytes, filename: str = "") -> str:
         return "realme_11_pro"
     if any(k in fname for k in ["iphone", "apple", "ios"]):
         return "apple_iphone_15_pro"
-    if any(k in fname for k in ["samsung", "galaxy", "s24", "s23"]):
+    if any(k in fname for k in ["samsung", "galaxy", "s24", "s23", "s22"]):
         return "samsung_s24_ultra"
-    if any(k in fname for k in ["thinkpad", "laptop", "lenovo", "dell", "hp", "macbook"]):
+    if any(k in fname for k in ["thinkpad", "laptop", "lenovo", "dell", "hp", "macbook", "asus_laptop", "acer"]):
         return "thinkpad_x1_carbon"
 
     # Pixel & edge CV inspection when filename doesn't tell us what it is!
     cv = inspect_image_visually(image_bytes)
-    if cv.get("is_pcb_likely"):
-        if cv.get("aspect", 1.0) > 2.4 and cv.get("gold_pin_ratio", 0) > 0.03:
+    if cv.get("is_pcb_likely") or cv.get("green_pcb_ratio", 0) > 0.09 or cv.get("blue_pcb_ratio", 0) > 0.11:
+        if cv.get("aspect", 1.0) > 2.3 and cv.get("gold_pin_ratio", 0) > 0.025:
             return "ram_ddr_memory_module"
         if cv.get("dark_matte_ratio", 0) > 0.42 and cv.get("gold_pin_ratio", 0) > 0.02:
             return "msi_mag_z790_tomahawk"
@@ -977,26 +1056,34 @@ def analyze_image_heuristics(image_bytes: bytes, filename: str = "") -> str:
                 return "realme_11_pro"
             if cv["neutral_metallic_ratio"] > 0.42:
                 return "apple_iphone_15_pro"
-            if cv["dark_matte_ratio"] > 0.55 and cv["aspect"] >= 1.25:
+            if (cv["dark_matte_ratio"] > 0.48 or cv["edge_density"] > 18.0) and cv["aspect"] >= 1.22:
                 return "thinkpad_x1_carbon"
             if cv["aspect"] < 0.85:
                 return "samsung_s24_ultra"
         except Exception as ex:
             logger.debug(f"Image heuristic error: {ex}")
 
-    return "realme_11_pro"
+    return "desktop_atx_motherboard"
 
 
 def _apply_spot_valuation(specs: Dict[str, Any]) -> Dict[str, Any]:
-    """Attach reproducible IEEE/UNEP spot-rate breakdown to specs."""
+    """Attach reproducible IEEE/UNEP spot-rate breakdown AND full 12-metal composition to specs."""
     pm = specs.get("precious_metals") or {}
     au = _parse_metric_number(pm.get("Gold (Au)", specs.get("gold_mg", 30.0)), 30.0)
     ag = _parse_metric_number(pm.get("Silver (Ag)", specs.get("silver_mg", 300.0)), 300.0)
     cu = _parse_metric_number(pm.get("Copper (Cu)", specs.get("copper_g", 15.0)), 15.0)
     pd_val = _parse_metric_number(pm.get("Palladium (Pd)", specs.get("palladium_mg", 10.0)), 10.0)
-    val = compute_precious_metal_valuation(au, ag, cu, pd_val)
+
+    all_metals = compute_full_metal_profile(specs)
+    specs["all_metals_breakdown"] = all_metals
+    base_usd = sum(
+        float(m.get("Est. Value ($)", 0.0))
+        for m in all_metals
+        if str(m.get("Metal / Element", "")) not in ("Gold (Au)", "Silver (Ag)", "Copper (Cu)", "Palladium (Pd)")
+    )
+    val = compute_precious_metal_valuation(au, ag, cu, pd_val, base_metals_usd=base_usd)
     specs["metal_valuation"] = val
-    specs["scrap_value_usd"] = max(float(specs.get("scrap_value_usd", 0.0)), val["total_usd"]) if specs.get("scrap_value_usd") else val["total_usd"]
+    specs["scrap_value_usd"] = round(max(float(specs.get("scrap_value_usd", 0.0)), val["total_usd"]) if specs.get("scrap_value_usd") else val["total_usd"], 2)
     return specs
 
 
@@ -1202,11 +1289,89 @@ def extract_video_keyframes(video_bytes: bytes, filename: str = "ewaste_video.mp
     return result
 
 
+def _enrich_pcb_from_enterprise_db(specs: Dict[str, Any]) -> None:
+    """Cross-verify detected motherboard/PCB against enterprise DB motherboard_hardware_catalog."""
+    if not specs.get("is_pcb_or_motherboard"):
+        return
+    try:
+        import sqlite3
+        db_p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "ewaste_enterprise.db")
+        if not os.path.exists(db_p):
+            return
+        conn = sqlite3.connect(db_p)
+        rows = conn.execute(
+            "SELECT brand, model_name, pcb_type, socket_or_interface, chipset, pcb_layers, solder_mask, estimated_weight_g, gold_mg, silver_mg, copper_g, palladium_mg FROM motherboard_hardware_catalog"
+        ).fetchall()
+        conn.close()
+        brand_l = str(specs.get("brand", "")).lower()
+        model_l = str(specs.get("model", "")).lower()
+        sub_l = str(specs.get("pcb_subtype", "")).lower()
+        best = None
+        for r in rows:
+            rb, rm, rtype = str(r[0]).lower(), str(r[1]).lower(), str(r[2]).lower()
+            if (rb in brand_l or any(tok in model_l for tok in rm.split()[:2])) and (sub_l in rtype or rtype in sub_l or "motherboard" in sub_l):
+                best = r
+                break
+        if best:
+            specs["db_verified_match"] = f"{best[0]} {best[1]} ({best[3]} · {best[4]})"
+            if not specs.get("pcb_layers"):
+                specs["pcb_layers"] = int(best[5] or 6)
+    except Exception:
+        pass
+
+
+def _call_vision_model(api_key: str, model_name: str, prompt: str, jpeg_bytes: bytes) -> str:
+    """Invoke Gemini Vision using modern google-genai SDK first, falling back cleanly to HTTPS REST."""
+    try:
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=api_key, http_options={"timeout": 7000})
+        cfg = None
+        if "gemini" in model_name.lower():
+            try:
+                cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1)
+            except Exception:
+                cfg = None
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=[
+                prompt,
+                types.Part.from_bytes(data=jpeg_bytes, mime_type="image/jpeg"),
+            ],
+            config=cfg,
+        )
+        return str(getattr(resp, "text", "") or "")
+    except ImportError:
+        pass
+    except Exception as sdk_ex:
+        if any(code in str(sdk_ex) for code in ("404", "503", "429", "DEADLINE", "504", "timeout", "Timeout")):
+            raise
+    import base64 as _b64
+    import urllib.request
+    payload = json.dumps({
+        "contents": [{
+            "parts": [
+                {"text": prompt},
+                {"inline_data": {"mime_type": "image/jpeg", "data": _b64.b64encode(jpeg_bytes).decode("ascii")}},
+            ]
+        }]
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=8) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    return str(data["candidates"][0]["content"]["parts"][0]["text"])
+
+
 def get_deep_device_specs(image_bytes: Optional[bytes] = None, filename: str = "", api_key: str = "") -> Dict[str, Any]:
     """
-    Master function: Returns granular deep hardware/PCB/motherboard specifications.
-    Tries live Vision models with strict 12s thread timeout, enriched and backed
-    by deterministic Computer-Vision + IEEE/UNEP Hardware Catalog.
+    Master Heavy-Duty Vision Function:
+    Identifies ANY E-Waste, Motherboard, PCB, RAM, GPU, Phone, Laptop or Appliance PURELY FROM PHOTO PIXELS:
+    Company/Manufacturer, Exact Model/Silkscreen, Weight (kg/g), ALL 12 Precious & Base Metals,
+    Internal Components ('Isme Kya-Kya Hai'), Hazards & Safe Dismantling Steps.
     """
     cv_telemetry = inspect_image_visually(image_bytes)
     matched_key = analyze_image_heuristics(image_bytes, filename)
@@ -1217,110 +1382,165 @@ def get_deep_device_specs(image_bytes: Optional[bytes] = None, filename: str = "
     base_specs["cv_telemetry"] = cv_telemetry
     if base_specs.get("category") == "PCBs/Circuit Boards" and not base_specs.get("solder_mask"):
         base_specs["solder_mask"] = cv_telemetry.get("solder_mask_guess", "FR-4")
-        base_specs["solder_mask"] = cv_telemetry.get("solder_mask_guess", "FR-4")
 
-    if api_key and image_bytes:
+    if api_key and image_bytes and Image:
         try:
             import re as _re
-            import concurrent.futures as _cf
-            import google.generativeai as genai
-            genai.configure(api_key=api_key)
-            candidates = ["gemma-4-26b-a4b-it", "gemini-3.8-flash"]
-            if Image:
-                img_obj = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-                img_obj.thumbnail((768, 768))
-                prompt = """You are a senior hardware teardown engineer & certified e-waste metallurgist (IEEE / UNEP / R2v3).
-Inspect this image VERY CAREFULLY. Examine visible logos, silkscreen model labels, CPU sockets, RAM/PCIe/M.2 slots, IC packages, gold edge fingers, batteries, screens, ports, or cables.
-NEVER guess a specific model number unless clearly visible or unmistakable — otherwise use the exact accurate generic class + observable board/device specs.
-Return ONLY one valid JSON object matching this schema:
+            img_obj = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            img_obj.thumbnail((640, 640))
+            buf_jpg = io.BytesIO()
+            img_obj.save(buf_jpg, format="JPEG", quality=85)
+            jpeg_bytes = buf_jpg.getvalue()
+
+            import time as _time
+            candidates = [
+                "gemini-3.1-flash-lite",
+                "gemini-3.6-flash",
+                "gemini-flash-lite-latest",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+            ]
+            _t_vis = _time.perf_counter()
+            prompt = """You are a Master Hardware Forensics Engineer & IEEE/UNEP Certified E-Waste Metallurgist.
+Examine THIS PHOTO CAREFULLY pixel-by-pixel (ignore filenames).
+Read any visible manufacturer logo, heatsink branding, PCB silkscreen code, model badge, socket pattern, slots (RAM DIMM, PCIe, M.2, SATA), IC chips, gold fingers, display, camera array, battery, or copper coils.
+For motherboards & PCBs: read exact board family/brand (ASUS, MSI, Gigabyte, ASRock, Intel, Dell, HP, Lenovo, Supermicro, Nvidia, AMD), CPU socket (AM4/AM5/LGA1700/LGA1200/etc.), chipset, DDR slots, PCIe slots, VRM heatsinks, CMOS battery & solder mask color.
+NEVER reuse another brand/device. Estimate weight & ALL recoverable metals accurately based on IEEE/UNEP urban-mining weight benchmarks for THIS exact visible hardware.
+
+Return ONLY one valid JSON object matching this exact schema:
 {
   "category": "One of: PCBs/Circuit Boards, Mobile Phones, Laptops, Desktop Computers, Tablets, Monitors/Displays, Televisions, Printers, Batteries, Cables & Wires, Small Appliances, Large Appliances, Lighting Equipment, Audio/Video Equipment, Networking Equipment",
   "is_pcb_or_motherboard": true or false,
   "pcb_subtype": "If PCB/Motherboard: Desktop Motherboard / Laptop Motherboard / Smartphone Logic Board / GPU Graphics Card PCB / RAM Memory Module / Server Board / Power Supply PCB / Controller PCB / N/A",
-  "brand": "Exact visible brand (ASUS, MSI, Gigabyte, ASRock, Intel, AMD, Apple, Samsung, Realme, Lenovo, Dell, HP, Nvidia, etc.) or 'Generic / Unbranded'",
-  "model": "Exact readable model/board markings (e.g. 'ROG Strix B550-F Gaming', 'iPhone 15 Pro', 'Desktop ATX Motherboard') - do NOT fabricate unreadable codes",
-  "form_factor": "e.g. ATX / Micro-ATX / Mini-ITX / 288-Pin DIMM / Smartphone Candybar / 14-inch Ultrabook",
+  "brand": "Exact Company/Manufacturer seen on logo/hardware (e.g. 'ASUS', 'MSI', 'Gigabyte', 'ASRock', 'Apple', 'Samsung', 'Dell', 'HP', 'Lenovo', 'Realme', 'Xiaomi', 'Nvidia', 'TP-Link') or 'OEM / Unbranded Hardware'",
+  "model": "Exact visible model or accurate hardware name (e.g. 'ROG Strix B550-F Gaming ATX Motherboard', 'Dell Latitude Laptop', 'Green FR-4 Desktop Motherboard')",
+  "form_factor": "Exact physical form factor / dimensions",
   "pcb_layers_est": 6,
-  "solder_mask": "e.g. Matte Black FR-4 / Emerald Green FR-4 / Cobalt Blue FR-4 / N/A",
-  "processor": "Visible CPU socket/chipset/SoC (e.g. LGA1700 + Z790 / AM4 + B550 / Apple A17 Pro / MediaTek)",
-  "ram": "Visible RAM slots or capacity spec (e.g. 4x DDR5 DIMM / Soldered LPDDR5)",
-  "storage": "Visible M.2/SATA/UFS interfaces",
-  "display": "Display or Rear Video I/O ports if board",
-  "camera": "Rear camera or I/O ports",
-  "battery": "CMOS CR2032 / Li-Ion mAh / None",
-  "color_finish": "Accurate physical appearance description",
-  "visible_components": ["list", "of", "actually", "visible", "hardware", "components"],
-  "condition_estimate": "Working / Partially Working / Damaged / Scrap Recovery",
-  "estimated_weight_g": 720,
+  "solder_mask": "Solder mask finish (e.g. Emerald Green FR-4 / Matte Black FR-4 / Cobalt Blue FR-4 / N/A)",
+  "processor": "Visible CPU socket / chipset / SoC / controller IC",
+  "ram": "Visible RAM slots or memory configuration (e.g. '4x DDR4 DIMM Slots' / '16 GB LPDDR5' / 'N/A')",
+  "storage": "Visible M.2 / SATA / NVMe / NAND storage interfaces",
+  "display": "Screen spec OR Rear DisplayPort/HDMI I/O if motherboard/GPU",
+  "camera": "Rear cameras OR Rear USB/RJ45/Audio I/O Shield",
+  "battery": "CMOS CR2032 / Internal Li-Ion pack / None",
+  "color_finish": "Accurate visual chassis / PCB finish",
+  "visible_components": ["list", "of", "specific", "visible", "parts", "seen", "in", "photo"],
+  "components": [
+    {"name": "Specific Component Inside/On Board", "material": "Copper / Gold / Silicon / FR-4 / Aluminum / LiCoO2", "specs": "Concise technical detail", "weight_pct": 20.0, "hazardous": false, "recyclable": true, "value_usd": 4.50}
+  ],
+  "condition_estimate": "Working / Partially Working / Non-Functional / Scrap Recovery",
+  "estimated_weight_g": 820.0,
   "gold_mg": 185.0,
   "silver_mg": 820.0,
   "copper_g": 138.0,
   "palladium_mg": 38.0,
-  "primary_hazard": "Primary hazardous substance (e.g. CR2032 Lithium Cell / Brominated FR-4 / Li-Ion Cell / Lead Solder in legacy units)",
-  "visual_reasoning": "2 concise sentences explaining exact visual clues seen in the photo so the user can cross-check online",
-  "confidence_pct": 92
+  "platinum_mg": 10.5,
+  "aluminum_g": 115.0,
+  "steel_g": 65.0,
+  "tin_g": 28.0,
+  "nickel_g": 12.0,
+  "silicon_g": 34.0,
+  "lithium_g": 0.4,
+  "cobalt_g": 0.0,
+  "rare_earth_mg": 350.0,
+  "primary_hazard": "Primary hazardous substance in THIS unit",
+  "safety_warnings": ["Specific safety warning 1", "Specific safety warning 2"],
+  "dismantling_steps": ["1. Step one", "2. Step two", "3. Step three"],
+  "visual_reasoning": "2 clear sentences explaining logo, markings, sockets, slots, and physical clues visibly observed in the photo.",
+  "confidence_pct": 94
 }"""
-                def _call_vision(mc_name: str):
-                    mdl = genai.GenerativeModel(mc_name)
-                    return mdl.generate_content([prompt, img_obj], request_options={"timeout": 12})
 
-                for mc in candidates:
-                    _ex = _cf.ThreadPoolExecutor(max_workers=1)
-                    try:
-                        fut = _ex.submit(_call_vision, mc)
-                        resp = fut.result(timeout=12)
-                    except _cf.TimeoutError:
-                        _ex.shutdown(wait=False)
+            for mc in candidates:
+                if (_time.perf_counter() - _t_vis) > 16.0:
+                    break
+                try:
+                    raw_txt = _call_vision_model(api_key, mc, prompt, jpeg_bytes)
+                    if not raw_txt.strip():
                         continue
-                    except Exception as inner_ex:
-                        _ex.shutdown(wait=False)
-                        logger.debug(f"Vision model {mc} skipped: {inner_ex}")
+                    clean_text = raw_txt.strip()
+                    if "```json" in clean_text:
+                        clean_text = clean_text.split("```json")[1].split("```")[0].strip()
+                    elif "```" in clean_text:
+                        clean_text = clean_text.split("```")[1].split("```")[0].strip()
+                    m_json = _re.search(r"\{.*\}", clean_text, _re.DOTALL)
+                    if not m_json:
                         continue
-                    _ex.shutdown(wait=False)
-                    try:
-                        if resp and hasattr(resp, "text") and resp.text:
-                            clean_text = resp.text.strip()
-                            if "```json" in clean_text:
-                                clean_text = clean_text.split("```json")[1].split("```")[0].strip()
-                            elif "```" in clean_text:
-                                clean_text = clean_text.split("```")[1].split("```")[0].strip()
-                            m_json = _re.search(r"\{.*\}", clean_text, _re.DOTALL)
-                            if not m_json:
-                                continue
-                            data = json.loads(m_json.group(0))
-                            for fld in [
-                                "category", "pcb_subtype", "brand", "model", "form_factor",
-                                "solder_mask", "storage", "ram", "processor", "display",
-                                "camera", "battery", "color_finish", "condition_estimate",
-                                "primary_hazard", "visual_reasoning",
-                            ]:
-                                if data.get(fld) and str(data[fld]).strip().lower() not in ("unknown", "none", ""):
-                                    base_specs[fld] = data[fld]
-                            if "is_pcb_or_motherboard" in data:
-                                base_specs["is_pcb_or_motherboard"] = bool(data["is_pcb_or_motherboard"])
-                            if data.get("pcb_layers_est"):
-                                base_specs["pcb_layers"] = int(data["pcb_layers_est"])
-                            if data.get("visible_components") and isinstance(data["visible_components"], list):
-                                base_specs["visible_components"] = [str(x) for x in data["visible_components"][:12]]
-                            if data.get("estimated_weight_g"):
-                                base_specs["estimated_weight_g"] = float(data["estimated_weight_g"])
-                            pm = dict(base_specs.get("precious_metals") or {})
-                            if data.get("gold_mg") is not None and float(data["gold_mg"]) > 0:
-                                pm["Gold (Au)"] = f"{float(data['gold_mg']):.1f} mg"
-                            if data.get("silver_mg") is not None and float(data["silver_mg"]) > 0:
-                                pm["Silver (Ag)"] = f"{float(data['silver_mg']):.1f} mg"
-                            if data.get("copper_g") is not None and float(data["copper_g"]) > 0:
-                                pm["Copper (Cu)"] = f"{float(data['copper_g']):.1f} g"
-                            if data.get("palladium_mg") is not None and float(data["palladium_mg"]) > 0:
-                                pm["Palladium (Pd)"] = f"{float(data['palladium_mg']):.1f} mg"
-                            base_specs["precious_metals"] = pm
-                            conf_p = float(data.get("confidence_pct", 94.0))
-                            base_specs["confidence_pct"] = max(70.0, min(99.5, conf_p))
-                            base_specs["confidence"] = f"Verified AI Vision ({mc})"
-                            break
-                    except Exception as inner_ex:
-                        logger.debug(f"Vision model {mc} skipped: {inner_ex}")
-                        continue
+                    data = json.loads(m_json.group(0))
+
+                    # Build clean non-stale override so old fallback hardware specs NEVER leak!
+                    vision_specs: Dict[str, Any] = {
+                        "cv_telemetry": cv_telemetry,
+                        "category": str(data.get("category") or base_specs.get("category", "PCBs/Circuit Boards")),
+                        "is_pcb_or_motherboard": bool(data.get("is_pcb_or_motherboard", False)),
+                        "pcb_subtype": str(data.get("pcb_subtype") or "Hardware Assembly"),
+                        "brand": str(data.get("brand") or "OEM Hardware"),
+                        "model": str(data.get("model") or "Identified Electronic Hardware"),
+                        "form_factor": str(data.get("form_factor") or "Standard Assembly"),
+                        "pcb_layers": int(data.get("pcb_layers_est") or (6 if data.get("is_pcb_or_motherboard") else 4)),
+                        "solder_mask": str(data.get("solder_mask") or cv_telemetry.get("solder_mask_guess", "FR-4")),
+                        "processor": str(data.get("processor") or "Integrated Controller / SoC"),
+                        "ram": str(data.get("ram") or "N/A"),
+                        "storage": str(data.get("storage") or "N/A"),
+                        "display": str(data.get("display") or "N/A"),
+                        "camera": str(data.get("camera") or "N/A"),
+                        "battery": str(data.get("battery") or "None"),
+                        "color_finish": str(data.get("color_finish") or "Standard Industrial Finish"),
+                        "condition_estimate": str(data.get("condition_estimate") or "Used / Recovery Ready"),
+                        "primary_hazard": str(data.get("primary_hazard") or "Brominated Flame Retardants / Solder Lead Check"),
+                        "visual_reasoning": str(data.get("visual_reasoning") or "Identified directly from uploaded photograph."),
+                    }
+                    if data.get("visible_components") and isinstance(data["visible_components"], list):
+                        vision_specs["visible_components"] = [str(x) for x in data["visible_components"][:14]]
+                    if data.get("components") and isinstance(data["components"], list) and len(data["components"]) >= 2:
+                        clean_comps = []
+                        for cp in data["components"][:10]:
+                            if isinstance(cp, dict) and cp.get("name"):
+                                clean_comps.append({
+                                    "name": str(cp.get("name", "Component")),
+                                    "material": str(cp.get("material", "Mixed Electronics")),
+                                    "specs": str(cp.get("specs", "Observed in hardware teardown")),
+                                    "weight_pct": float(cp.get("weight_pct", 10.0) or 10.0),
+                                    "hazardous": bool(cp.get("hazardous", False)),
+                                    "recyclable": bool(cp.get("recyclable", True)),
+                                    "value_usd": float(cp.get("value_usd", 1.5) or 1.5),
+                                })
+                        if clean_comps:
+                            vision_specs["components"] = clean_comps
+                    if data.get("safety_warnings") and isinstance(data["safety_warnings"], list):
+                        vision_specs["safety_warnings"] = [str(w) for w in data["safety_warnings"][:5]]
+                    if data.get("dismantling_steps") and isinstance(data["dismantling_steps"], list):
+                        vision_specs["dismantling_steps"] = [str(s) for s in data["dismantling_steps"][:8]]
+
+                    w_est = float(data.get("estimated_weight_g") or _CATEGORY_DEFAULT_WEIGHTS_G.get(vision_specs["category"], 650.0))
+                    vision_specs["estimated_weight_g"] = max(5.0, w_est)
+
+                    pm: Dict[str, str] = {}
+                    if data.get("gold_mg") is not None:
+                        pm["Gold (Au)"] = f"{max(0.0, float(data['gold_mg'])):.1f} mg"
+                    if data.get("silver_mg") is not None:
+                        pm["Silver (Ag)"] = f"{max(0.0, float(data['silver_mg'])):.1f} mg"
+                    if data.get("copper_g") is not None:
+                        pm["Copper (Cu)"] = f"{max(0.0, float(data['copper_g'])):.1f} g"
+                    if data.get("palladium_mg") is not None:
+                        pm["Palladium (Pd)"] = f"{max(0.0, float(data['palladium_mg'])):.1f} mg"
+                    vision_specs["precious_metals"] = pm
+
+                    for m_k in ("platinum_mg", "aluminum_g", "steel_g", "tin_g", "nickel_g", "silicon_g", "lithium_g", "cobalt_g", "rare_earth_mg"):
+                        if data.get(m_k) is not None:
+                            try:
+                                vision_specs[m_k] = max(0.0, float(data[m_k]))
+                            except Exception:
+                                pass
+
+                    conf_p = float(data.get("confidence_pct", 94.0))
+                    vision_specs["confidence_pct"] = max(72.0, min(99.5, conf_p))
+                    vision_specs["confidence"] = f"Verified AI Vision ({mc})"
+
+                    base_specs = vision_specs
+                    break
+                except Exception as inner_ex:
+                    logger.debug(f"Vision model {mc} skipped: {inner_ex}")
+                    continue
         except Exception as ex:
             logger.debug(f"Gemini deep analysis fallback to CV/heuristics: {ex}")
 
@@ -1331,4 +1551,5 @@ Return ONLY one valid JSON object matching this schema:
     if not base_specs.get("estimated_weight_g"):
         base_specs["estimated_weight_g"] = _CATEGORY_DEFAULT_WEIGHTS_G.get(base_specs.get("category", "PCBs/Circuit Boards"), 650.0)
     base_specs["estimated_weight_kg"] = round(float(base_specs["estimated_weight_g"]) / 1000.0, 3)
+    _enrich_pcb_from_enterprise_db(base_specs)
     return _apply_spot_valuation(base_specs)

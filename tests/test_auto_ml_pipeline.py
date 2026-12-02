@@ -222,10 +222,13 @@ def test_streamlit_sidebar_order_and_auto_pipeline_ui():
     assert "50,000 Records (50K)" in scale_sel.options
     assert "1,00,000 Records (1 Lakh)" in scale_sel.options
 
-    # Verify Dashboard shows original student identity & USN and has no 3D Lab buttons
+    # Verify personal name/USN/guide are removed from Dashboard and Live SQLite DB panel is visible
     dash_html = "\n".join(m.value for m in at.markdown)
-    assert "AZHAR FAREED MULLA" in dash_html
-    assert "2SA25MC002" in dash_html
+    assert "AZHAR FAREED MULLA" not in dash_html
+    assert "2SA25MC002" not in dash_html
+    assert "Nisha S Amin" not in dash_html
+    assert "CONNECTED LIVE ENTERPRISE SQLITE DATABASE" in dash_html
+    assert len([s for s in at.selectbox if s.key == "dash_db_tbl_picker"]) == 1
     assert all(b.key not in ("dash_quick_3d", "dash_btn_3d") for b in at.button)
 
     # Test Dashboard button navigation + sidebar radio sync (via Auto-Train Quick Start)
@@ -495,3 +498,170 @@ def test_all_db_modules_and_persistent_vault_writes():
     conn.close()
     assert intake_cnt >= 1
     assert roi_cnt >= 1
+
+
+def test_universal_any_format_and_orientation_datasets(tmp_path):
+    import json
+    import sqlite3
+    from app.auto_ml_pipeline import (
+        is_likely_transposed_matrix,
+        read_multiple_images_as_dataset,
+        read_uploaded_dataset,
+        run_end_to_end_pipeline,
+        transpose_dataframe,
+    )
+
+    # 1. Nested JSON with string currency/units
+    records = []
+    for i in range(40):
+        records.append({
+            "specs": {"weight": f"{0.4 + (i % 5) * 0.6:.1f} kg", "gold": f"${2.5 + (i % 4) * 3.0:.1f}"},
+            "pcb_layers": 2 if i % 2 == 0 else 8,
+            "grade": "Standard" if i % 2 == 0 else "Premium",
+        })
+    up_json = SimpleNamespace(name="nested_ewaste.json", getvalue=lambda: json.dumps({"records": records}).encode("utf-8"))
+    df_json, stem_j = read_uploaded_dataset(up_json)
+    assert stem_j == "nested_ewaste"
+    res_j = run_end_to_end_pipeline(df_json, dataset_name=stem_j, target_col="grade", selected_model="Random Forest", train_selected_only=True)
+    assert res_j["train"] is not None
+    assert res_j["train"]["best_metrics"]["Test Accuracy"] >= 0.85
+
+    # 2. SQLite .db dataset upload
+    db_up_path = tmp_path / "custom_boards.db"
+    conn = sqlite3.connect(str(db_up_path))
+    conn.execute("CREATE TABLE hw (weight_g REAL, copper_g REAL, tier TEXT)")
+    for i in range(45):
+        conn.execute("INSERT INTO hw VALUES (?, ?, ?)", (200 + i * 10.0, 20 + (i % 3) * 45.0, "High" if i % 3 == 2 else "Low"))
+    conn.commit()
+    conn.close()
+    up_db = SimpleNamespace(name="custom_boards.db", getvalue=lambda: db_up_path.read_bytes())
+    df_db, stem_db = read_uploaded_dataset(up_db)
+    assert len(df_db) == 45 and "hw" in stem_db
+    res_db = run_end_to_end_pipeline(df_db, dataset_name=stem_db, target_col="tier", selected_model="Random Forest", train_selected_only=True)
+    assert res_db["train"] is not None
+
+    # 3. Column-oriented / Transposed Matrix ("rows ya columns me ho")
+    cols_dict = {"attribute": ["weight_kg", "copper_g", "gold_mg", "layers"]}
+    for s_i in range(24):
+        cols_dict[f"sample_{s_i}"] = [0.2 + (s_i % 4), 10 + (s_i % 4) * 30, 15 + (s_i % 4) * 50, 2 + (s_i % 2) * 6]
+    df_wide = pd.DataFrame(cols_dict)
+    assert is_likely_transposed_matrix(df_wide) is True
+    df_norm = transpose_dataframe(df_wide)
+    assert len(df_norm) == 24 and "weight_kg" in df_norm.columns
+
+    # 4. Multiple Unlabeled Raw Images directly (no ZIP!)
+    img_uploads = []
+    for i in range(16):
+        buf = io.BytesIO()
+        if i % 2 == 0:
+            # Green PCB + gold fingers
+            im = Image.new("RGB", (96, 64), (15, 135, 30))
+            for x in range(10, 80, 6):
+                im.putpixel((x, 58), (225, 195, 25))
+            for y in range(20, 45):
+                im.putpixel((40, y), (220, 190, 20))
+        else:
+            # Dark tall smartphone slate
+            im = Image.new("RGB", (60, 110), (18, 18, 22))
+        im.save(buf, format="PNG")
+        b = buf.getvalue()
+        img_uploads.append(SimpleNamespace(name=f"upload_{i}.png", size=len(b), getvalue=lambda data=b: data))
+    df_imgs, _ = read_multiple_images_as_dataset(img_uploads)
+    assert len(df_imgs) == 16 and df_imgs["class_label"].nunique() >= 2
+    res_imgs = run_end_to_end_pipeline(df_imgs, dataset_name="direct_imgs", selected_model="Random Forest", train_selected_only=True)
+    assert res_imgs["train"] is not None
+
+    # 5. Pure-Text dataset (TF-IDF feature extraction) & Unsupervised Cluster Discovery fallback
+    df_txt = pd.DataFrame({
+        "hardware_notes": [
+            f"asus rog motherboard gold socket cpu pin array batch_{i}" if i % 2 == 0
+            else f"broken liion lithium phone battery swollen pouch cell lot_{i}"
+            for i in range(60)
+        ],
+        "risk": ["Low" if i % 2 == 0 else "High" for i in range(60)],
+    })
+    res_txt = run_end_to_end_pipeline(df_txt, dataset_name="pure_text", target_col="risk", selected_model="Random Forest", train_selected_only=True)
+    assert res_txt["train"] is not None and res_txt["train"]["best_metrics"]["Test Accuracy"] >= 0.85
+
+    df_single_unsup = pd.DataFrame({
+        "weight_g": [120, 130, 820, 850, 140, 810, 125, 840],
+        "gold_mg": [15, 18, 190, 210, 14, 185, 16, 205],
+        "category": ["Hardware"] * 8,
+    })
+    res_unsup = run_end_to_end_pipeline(df_single_unsup, dataset_name="unsup_test", target_col="category")
+    assert res_unsup["train"] is None
+    assert res_unsup["unsupervised"] is not None and res_unsup["unsupervised"]["n_clusters"] >= 2
+
+
+def test_pure_photo_pcb_and_12_metals_without_filename_hint():
+    from src.device_specs_engine import get_deep_device_specs
+
+    # Create green + gold + high-edge BGA IC PCB photo with blind WhatsApp-style filename
+    im = Image.new("RGB", (240, 180), (16, 125, 28))
+    for y in range(40, 95):
+        for x in range(50, 125):
+            im.putpixel((x, y), (22, 22, 26))  # BGA socket/IC
+    for y in range(150, 174):
+        for x in range(15, 220, 3):
+            im.putpixel((x, y), (235, 195, 30))  # Gold edge fingers
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+
+    specs = get_deep_device_specs(buf.getvalue(), filename="IMG_20261201_WA001.png", api_key="")
+    assert specs["category"] == "PCBs/Circuit Boards"
+    assert specs["is_pcb_or_motherboard"] is True
+    assert specs["estimated_weight_kg"] > 0
+    assert isinstance(specs.get("all_metals_breakdown"), list) and len(specs["all_metals_breakdown"]) >= 10
+    metals_txt = " ".join(m["Metal / Element"] for m in specs["all_metals_breakdown"])
+    assert "Gold" in metals_txt and "Copper" in metals_txt and "Aluminum" in metals_txt and "Silver" in metals_txt
+    assert isinstance(specs.get("components"), list) and len(specs["components"]) >= 4
+    assert specs["scrap_value_usd"] > 0
+
+
+def test_global_currency_sync_and_links_across_pages():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    [b for b in at.button if b.key == "btn_guest_main"][0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    # Verify GitHub and Streamlit live deployment links are rendered on screen
+    html_home = "\n".join(m.value for m in at.markdown)
+    assert "https://github.com/azharlionkgf/ewaste-ai" in html_home
+    assert "https://ewaste-ai-azhar.streamlit.app/" in html_home
+
+    # Switch to ROI Forecaster in USD, then switch Sidebar currency to INR and confirm global sync
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("💹 ROI Forecaster")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    curr_sel = [s for s in at.selectbox if s.key == "sb_currency_picker"][0]
+    curr_sel.set_value("INR")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["app_curr"] == "INR"
+    roi_html = "\n".join(m.value for m in at.markdown)
+    assert "DB STATUS (INR)" in roi_html
+    assert "Total Revenue (INR)" in roi_html
+    assert "₹" in roi_html
+
+    # Confirm INR propagates cleanly to Enterprise Dataset and My Activity too
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📂 Enterprise Dataset")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    ds_html = "\n".join(m.value for m in at.markdown)
+    assert "Total Recovery (INR)" in ds_html
+
+    nav_radio = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav_radio.set_value("📋 My Activity")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    act_html = "\n".join(m.value for m in at.markdown)
+    assert "Tracked Recovery (INR)" in act_html or "Sample Yield Value (2K · INR)" in act_html
+

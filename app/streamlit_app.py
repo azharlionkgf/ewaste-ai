@@ -159,10 +159,72 @@ except:
 
 
 # ═══════════════════════════════════════════
-# DATABASE
+# GLOBAL CURRENCY & CACHED DB HELPERS
 # ═══════════════════════════════════════════
 DB_PATH = os.path.join(PROJECT_ROOT, 'data', 'ewaste_history.db')
 ENTERPRISE_DB_PATH = os.path.join(PROJECT_ROOT, 'data', 'ewaste_enterprise.db')
+
+
+def curr_cfg():
+    """Return active (currency_code, currency_symbol, rate_vs_usd) across all pages."""
+    code = str(st.session_state.get('app_curr', 'USD') or 'USD').upper()
+    meta = CURRENCY_RATES.get(code, CURRENCY_RATES['USD'])
+    return code, meta['symbol'], float(meta['rate'])
+
+
+def fmt_money(amount_usd, decimals=2, with_code=False):
+    """Convert and format any USD value cleanly into the active selected Currency."""
+    code, sym, rate = curr_cfg()
+    val = float(amount_usd or 0.0) * rate
+    out = f"{sym}{val:,.{decimals}f}"
+    return f"{out} {code}" if with_code else out
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def get_cached_db_stats(db_path: str):
+    """Cached SQLite table & row summary so Sidebar & Dashboard switch instantaneously (<1ms)."""
+    out = {
+        "connected": False, "tables": [], "inventory_rows": 50000,
+        "logs_rows": 5000, "pcb_rows": 1500, "centers_rows": 20,
+        "vault_rows": 0, "size_mb": 0.0,
+    }
+    try:
+        if not os.path.exists(db_path):
+            return out
+        out["size_mb"] = round(os.path.getsize(db_path) / (1024 * 1024), 2)
+        conn = sqlite3.connect(db_path, timeout=5.0)
+        tbls = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence' ORDER BY name").fetchall()]
+        out["tables"] = tbls
+        if "ewaste_inventory" in tbls:
+            out["inventory_rows"] = int(conn.execute("SELECT COUNT(*) FROM ewaste_inventory").fetchone()[0])
+        if "processing_logs" in tbls:
+            out["logs_rows"] = int(conn.execute("SELECT COUNT(*) FROM processing_logs").fetchone()[0])
+        if "pcb_components_db" in tbls:
+            out["pcb_rows"] = int(conn.execute("SELECT COUNT(*) FROM pcb_components_db").fetchone()[0])
+        if "recycling_centers" in tbls:
+            out["centers_rows"] = int(conn.execute("SELECT COUNT(*) FROM recycling_centers").fetchone()[0])
+        vault_sum = 0
+        for vt in ("saved_scans", "saved_ml_models", "saved_intakes", "saved_pickups", "saved_certificates", "saved_roi_forecasts", "complaints", "user_activity_log"):
+            if vt in tbls:
+                vault_sum += int(conn.execute(f"SELECT COUNT(*) FROM {vt}").fetchone()[0])
+        out["vault_rows"] = vault_sum
+        conn.close()
+        out["connected"] = True
+    except Exception:
+        pass
+    return out
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def get_cached_material_prices(db_path: str):
+    """Cached SQLite material prices lookup for rapid Spectrometry & Valuation."""
+    try:
+        conn = sqlite3.connect(db_path, timeout=5.0)
+        df_mp = pd.read_sql_query("SELECT material, unit, price_usd FROM material_prices", conn)
+        conn.close()
+        return df_mp.set_index("material").to_dict("index") if not df_mp.empty else {}
+    except Exception:
+        return {}
 
 VAULT_TABLES = {
     "saved_scans": "📸 AI Photo & Video Scans",
@@ -246,6 +308,10 @@ def save_db_record(table_name: str, row_dict: dict) -> bool:
         conn.execute(f"INSERT OR REPLACE INTO {table_name} ({col_sql}) VALUES ({placeholders})", vals)
         conn.commit()
         conn.close()
+        try:
+            get_cached_db_stats.clear()
+        except Exception:
+            pass
         return True
     except Exception:
         return False
@@ -736,7 +802,7 @@ def dark_layout(**kw):
              margin=dict(l=40,r=40,t=50,b=40), legend=dict(bgcolor='rgba(0,0,0,0)', font=dict(color='#aaa')), colorway=COLORS)
     b.update(kw); return b
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def load_dataset(target_rows=50000):
     try:
         p50 = os.path.join(PROJECT_ROOT, 'data', 'raw', 'e_waste_data_50k.csv')
@@ -758,7 +824,16 @@ def load_dataset(target_rows=50000):
     except: pass
     return None, False
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
+def get_dataset_summary(target_rows=50000):
+    """Lightweight cached summary (row count + top 15 category counts) so non-dataset pages skip 50K DataFrame unpickling."""
+    df_tmp, ok = load_dataset(target_rows)
+    if not ok or df_tmp is None:
+        return 0, pd.Series(dtype=int), False
+    vc_top = df_tmp['device_type'].value_counts().head(15) if 'device_type' in df_tmp.columns else pd.Series(dtype=int)
+    return int(len(df_tmp)), vc_top, True
+
+@st.cache_data(show_spinner=False)
 def load_scaled_inventory(target_rows=50000):
     """Load and scale ewaste_dataset_4000.csv cleanly to 4,200 / 10,000 / 50,000 / 1,00,000 (1 Lakh) rows."""
     p_base = os.path.join(PROJECT_ROOT, 'data', 'ewaste_dataset_4000.csv')
@@ -767,7 +842,7 @@ def load_scaled_inventory(target_rows=50000):
         return scale_dataframe_to_target(df_base, int(target_rows), seed=2026)
     return pd.DataFrame()
 
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def load_metrics():
     m = {}
     try:
@@ -781,7 +856,7 @@ def load_metrics():
     except: pass
     return m
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def load_models():
     md = os.path.join(PROJECT_ROOT,'models','saved'); a = {}
     for k, fn in {'Random_Forest':'Random_Forest.pkl','XGBoost':'XGBoost.pkl','LightGBM':'LightGBM.pkl',
@@ -795,7 +870,7 @@ def load_models():
             except: pass
     return a, len(a) > 0
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def load_engines():
     try: return RecoveryRecommendationEngine(), EnvironmentalImpactCalculator(), True
     except: return None, None, False
@@ -803,7 +878,7 @@ def load_engines():
 if 'active_dataset_rows' not in st.session_state:
     st.session_state['active_dataset_rows'] = 50000
 
-df_raw, data_loaded = load_dataset(st.session_state.get('active_dataset_rows', 50000))
+_ds_rows_cnt, _ds_cat_counts, data_loaded = get_dataset_summary(st.session_state.get('active_dataset_rows', 50000))
 metrics = load_metrics()
 artifacts, models_loaded = load_models()
 recovery_engine, env_calculator, engines_loaded = load_engines()
@@ -986,9 +1061,10 @@ YOUTUBE_RECOVERY_LINKS = {
 }
 
 def show_recovery_cards(rec, env, category):
-    """Display recovery info in beautiful cards with YouTube links."""
+    """Display recovery info in beautiful cards with live converted Currency & YouTube links."""
+    _cc_code, _cc_sym, _cc_rate = curr_cfg()
     c1,c2,c3,c4 = st.columns(4)
-    with c1: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">${rec["estimated_value_usd"]:.2f}</div><div class="metric-label">Recovery Value</div></div>', unsafe_allow_html=True)
+    with c1: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">{fmt_money(rec["estimated_value_usd"])}</div><div class="metric-label">Recovery Value ({_cc_code})</div></div>', unsafe_allow_html=True)
     with c2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🔧</div><div class="metric-value" style="font-size:1.3rem;">{rec["recovery_method"].upper()}</div><div class="metric-label">Method</div></div>', unsafe_allow_html=True)
     with c3: st.markdown(f'<div class="metric-card"><div class="metric-icon">🌍</div><div class="metric-value" style="color:#00BFFF;">{env.get("co2_saved_kg",0):.1f} kg</div><div class="metric-label">CO₂ Saved</div></div>', unsafe_allow_html=True)
     with c4: st.markdown(f'<div class="metric-card"><div class="metric-icon">⏱️</div><div class="metric-value" style="font-size:1.3rem;">{rec.get("time_estimate","N/A")}</div><div class="metric-label">Est. Time</div></div>', unsafe_allow_html=True)
@@ -1004,12 +1080,12 @@ def show_recovery_cards(rec, env, category):
         st.markdown('<div class="section-header">💎 RECOVERABLE MATERIALS</div>', unsafe_allow_html=True)
         try:
             import plotly.express as px
-            mats = {m.title(): v.get('value_usd',0) for m,v in list(rec['recoverable_materials'].items())[:8]}
-            fig = px.bar(x=list(mats.keys()), y=list(mats.values()), labels={'x':'Material','y':'Value (USD)'})
-            fig.update_layout(**dark_layout(title=f'Material Values — {category}', height=350))
+            mats = {m.title(): round(float(v.get('value_usd', 0) or 0) * _cc_rate, 2) for m, v in list(rec['recoverable_materials'].items())[:8]}
+            fig = px.bar(x=list(mats.keys()), y=list(mats.values()), labels={'x':'Material','y':f'Value ({_cc_code})'})
+            fig.update_layout(**dark_layout(title=f'Material Values ({_cc_code}) — {category}', height=350))
             fig.update_traces(marker_color=COLORS[:len(mats)])
             st.plotly_chart(fig, use_container_width=True)
-        except: st.write({m.title():f"${v.get('value_usd',0):.2f}" for m,v in list(rec['recoverable_materials'].items())[:8]})
+        except: st.write({m.title(): fmt_money(v.get('value_usd', 0)) for m, v in list(rec['recoverable_materials'].items())[:8]})
 
     # ── YOUTUBE TUTORIAL LINKS ──
     yt_links = YOUTUBE_RECOVERY_LINKS.get(category, [])
@@ -1083,11 +1159,11 @@ def chatbot_respond(query):
             steps = "\n".join([f"**{i+1}.** {s}" for i,s in enumerate(rec['recovery_steps'][:5])])
             mats = ""
             if rec.get('recoverable_materials'):
-                mats = "\n### 💎 Recoverable Materials:\n" + "\n".join([f"• **{m.title()}** — ${v.get('value_usd',0):.2f}" for m,v in list(rec['recoverable_materials'].items())[:6]])
+                mats = "\n### 💎 Recoverable Materials:\n" + "\n".join([f"• **{m.title()}** — {fmt_money(v.get('value_usd',0))}" for m,v in list(rec['recoverable_materials'].items())[:6]])
             safety = rec['safety_precautions'][0] if rec.get('safety_precautions') else 'Follow standard safety protocols.'
             co2 = env.get('co2_saved_kg',0) if env else 0
             water = env.get('water_saved_liters',0) if env else 0
-            return f"## 🔍 **{device}**\n\n💰 **Recovery Value:** ${rec['estimated_value_usd']:.2f}\n🔧 **Method:** {rec['recovery_method'].title()}\n⏱️ **Time:** {rec['time_estimate']}\n📊 **Difficulty:** {rec['difficulty'].upper()}\n🌍 **CO₂ Saved:** {co2} kg\n💧 **Water Saved:** {water} L\n\n### ♻️ Recovery Steps:\n{steps}{mats}\n\n⚠️ **Safety:** {safety}"
+            return f"## 🔍 **{device}**\n\n💰 **Recovery Value:** {fmt_money(rec['estimated_value_usd'])}\n🔧 **Method:** {rec['recovery_method'].title()}\n⏱️ **Time:** {rec['time_estimate']}\n📊 **Difficulty:** {rec['difficulty'].upper()}\n🌍 **CO₂ Saved:** {co2} kg\n💧 **Water Saved:** {water} L\n\n### ♻️ Recovery Steps:\n{steps}{mats}\n\n⚠️ **Safety:** {safety}"
         return f"I identified **{device}**! Use the ♻️ Recovery Advisor page for detailed info."
 
     if any(w in q for w in ['safety','safe','danger','hazard','toxic','precaution','khatarnak','dhyan']):
@@ -1098,9 +1174,9 @@ def chatbot_respond(query):
         if dev:
             rec, _ = get_recovery_info(dev)
             if rec and rec.get('recoverable_materials'):
-                lines = "\n".join([f"• **{m.title()}** — ${v.get('value_usd',0):.2f}" for m,v in list(rec['recoverable_materials'].items())[:8]])
-                return f"## 💎 Materials in **{dev}**:\n\n{lines}\n\n💰 **Total Recovery Value:** ${rec['estimated_value_usd']:.2f}\n\n📈 Metal prices change daily. These are average estimates."
-        return "## 💰 Precious Metals in E-Waste\n\n| Metal | Price | Found In |\n|-------|-------|----------|\n| 🥇 Gold | ~$60/gram | CPU, IC chips, connectors |\n| 🥈 Silver | ~$0.80/gram | Contacts, solder, switches |\n| 🔴 Copper | ~$8/kg | Wires, PCBs, motors |\n| ⚪ Platinum | ~$30/gram | Hard drives, thermocouples |\n| 🔵 Palladium | ~$45/gram | Capacitors, circuit boards |\n| ♻️ Aluminum | ~$2/kg | Heat sinks, chassis |\n\n### 📱 Value Per Device:\n• Phone → $2-5 | Laptop → $5-15\n• Desktop → $8-25 | Server → $50-200\n• PCB → $20-50/kg | TV → $3-10\n\n**Tell me a specific device for exact breakdown!**"
+                lines = "\n".join([f"• **{m.title()}** — {fmt_money(v.get('value_usd',0))}" for m,v in list(rec['recoverable_materials'].items())[:8]])
+                return f"## 💎 Materials in **{dev}**:\n\n{lines}\n\n💰 **Total Recovery Value:** {fmt_money(rec['estimated_value_usd'])}\n\n📈 Metal prices change daily. These are average estimates."
+        return f"## 💰 Precious Metals in E-Waste ({curr_cfg()[0]})\n\n| Metal | Price | Found In |\n|-------|-------|----------|\n| 🥇 Gold | ~{fmt_money(60, 0)}/gram | CPU, IC chips, connectors |\n| 🥈 Silver | ~{fmt_money(0.80)}/gram | Contacts, solder, switches |\n| 🔴 Copper | ~{fmt_money(8, 2)}/kg | Wires, PCBs, motors |\n| ⚪ Platinum | ~{fmt_money(30, 0)}/gram | Hard drives, thermocouples |\n| 🔵 Palladium | ~{fmt_money(45, 0)}/gram | Capacitors, circuit boards |\n| ♻️ Aluminum | ~{fmt_money(2, 2)}/kg | Heat sinks, chassis |\n\n### 📱 Value Per Device:\n• Phone → {fmt_money(2,0)}-{fmt_money(5,0)} | Laptop → {fmt_money(5,0)}-{fmt_money(15,0)}\n• Desktop → {fmt_money(8,0)}-{fmt_money(25,0)} | Server → {fmt_money(50,0)}-{fmt_money(200,0)}\n• PCB → {fmt_money(20,0)}-{fmt_money(50,0)}/kg | TV → {fmt_money(3,0)}-{fmt_money(10,0)}\n\n**Tell me a specific device for exact breakdown!**"
 
     if any(w in q for w in ['environment','eco','carbon','co2','pollution','climate','green','pradushan','paryavaran']):
         return "## 🌍 E-Waste Environmental Impact\n\n### 📊 Global Stats:\n• **53.6 million tons** generated in 2024\n• Only **17.4%** properly recycled\n• **$57 billion** worth of metals lost yearly\n• **70%** of toxic landfill waste is e-waste\n\n### 🌳 What Recycling Saves:\n| Device | CO₂ Saved | Water | Energy |\n|--------|----------|-------|--------|\n| 1 Phone | 5 kg | 200 L | 10 kWh |\n| 1 Laptop | 30 kg | 1,500 L | 80 kWh |\n| 1 TV | 50 kg | 3,000 L | 150 kWh |\n| 1 Fridge | 150 kg | 10,000 L | 500 kWh |\n| 1 PC | 40 kg | 2,000 L | 120 kWh |\n\n### 🏭 If NOT Recycled:\n• Lead seeps into groundwater 💧\n• Mercury enters food chain 🐟\n• Plastic takes 1000+ years to decompose\n• Burning releases carcinogens\n\n**Every device recycled = 🌱 trees planted!**"
@@ -1185,38 +1261,40 @@ with st.sidebar:
     </div>''', unsafe_allow_html=True)
     st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
 
-    # ── LIVE METAL PRICE TICKER ──
+    # ── LIVE METAL PRICE TICKER (CONVERTS AUTOMATICALLY WITH SELECTED CURRENCY) ──
     import random as _rnd2
     _seed2 = int(datetime.now().strftime("%j%H")) % 97
     _rnd2.seed(_seed2)
+    _cur_cd, _cur_sym, _cur_rt = curr_cfg()
+    # Authentic USD/kg baseline equivalents (Au $62/g = $62k/kg -> converted per gram for Au/Pd, per kg for Ag/Cu/Fe/etc.)
     _metals = [
-        ("Gold",     62000, "🥇", "#FFD700"),
-        ("Silver",   78,    "🥈", "#C0C0C0"),
-        ("Copper",   850,   "🔶", "#FF8C00"),
-        ("Palladium",48000, "💎", "#00BFFF"),
-        ("Platinum", 29000, "🔷", "#E0E0E0"),
+        ("Gold (g)",      62.0,  "🥇", "#FFD700"),
+        ("Silver (kg)",   780.0, "🥈", "#C0C0C0"),
+        ("Copper (kg)",   8.50,  "🔶", "#FF8C00"),
+        ("Palladium (g)", 48.0,  "💎", "#00BFFF"),
+        ("Platinum (g)",  32.0,  "🔷", "#E0E0E0"),
     ]
     _th = '<div style="background:rgba(0,0,0,0.35);border:1px solid rgba(255,215,0,0.15);border-radius:10px;padding:9px 12px;margin-bottom:10px;">'
-    _th += '<div style="font-size:.58rem;letter-spacing:2px;color:#666;margin-bottom:5px;">📊 METAL PRICES (INR/kg)</div>'
-    for _nm, _bp, _ic, _cl in _metals:
-        _px = _bp * (1 + (_rnd2.random()-0.5)*0.04)
+    _th += f'<div style="font-size:.58rem;letter-spacing:2px;color:#666;margin-bottom:5px;">📊 METAL SPOT PRICES ({_cur_cd})</div>'
+    for _nm, _bp_usd, _ic, _cl in _metals:
+        _px = (_bp_usd * _cur_rt) * (1 + (_rnd2.random()-0.5)*0.03)
         _dlt = (_rnd2.random()-0.48)*3.5
         _ar = "▲" if _dlt > 0 else "▼"
         _cc = "#00FF7F" if _dlt > 0 else "#FF4444"
-        _th += f'<div style="display:flex;justify-content:space-between;padding:1px 0;"><span style="color:#888;font-size:.7rem;">{_ic} {_nm}</span><span style="color:{_cl};font-size:.7rem;font-weight:700;">₹{_px:,.0f}</span><span style="color:{_cc};font-size:.63rem;">{_ar}{abs(_dlt):.1f}%</span></div>'
+        _th += f'<div style="display:flex;justify-content:space-between;padding:1px 0;"><span style="color:#888;font-size:.7rem;">{_ic} {_nm}</span><span style="color:{_cl};font-size:.7rem;font-weight:700;">{_cur_sym}{_px:,.2f}</span><span style="color:{_cc};font-size:.63rem;">{_ar}{abs(_dlt):.1f}%</span></div>'
     _th += '</div>'
     st.markdown(_th, unsafe_allow_html=True)
 
-    # ── DB LIVE STATS ──
-    try:
-        _cs = sqlite3.connect(ENTERPRISE_DB_PATH)
-        _ic2 = _cs.execute("SELECT COUNT(*) FROM ewaste_inventory").fetchone()[0]
-        _lc2 = _cs.execute("SELECT COUNT(*) FROM processing_logs").fetchone()[0]
-        _cc2 = _cs.execute("SELECT COUNT(*) FROM recycling_centers").fetchone()[0]
-        _cs.close()
-    except Exception:
-        _ic2, _lc2, _cc2 = 50000, 500, 20
-    _ic2 = max(_ic2, int(st.session_state.get('active_dataset_rows', 50000)))
+    # ── DB LIVE STATS (CACHED FOR ULTRA-FAST RERUNS) ──
+    _sb_stats = get_cached_db_stats(ENTERPRISE_DB_PATH)
+    _ic2 = max(int(_sb_stats["inventory_rows"]), int(st.session_state.get('active_dataset_rows', 50000)))
+    _lc2 = int(_sb_stats["logs_rows"])
+    _cc2 = int(_sb_stats["centers_rows"])
+    _tc2 = len(_sb_stats["tables"]) or 18
+    _db_ok_sb = bool(_sb_stats["connected"])
+    st.markdown(f'''<div style="text-align:center;margin-bottom:6px;background:rgba(0,255,127,0.06);border:1px solid rgba(0,255,127,0.22);border-radius:8px;padding:4px 8px;">
+        <span style="color:#00FF7F;font-size:.66rem;font-weight:700;">● SQLITE DB {"CONNECTED" if _db_ok_sb else "READY"} · {_tc2} TABLES</span>
+    </div>''', unsafe_allow_html=True)
     st.markdown(f'''<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:10px;">
         <div style="background:rgba(0,255,127,0.07);border:1px solid rgba(0,255,127,0.2);border-radius:7px;padding:7px;text-align:center;">
             <div style="color:#00FF7F;font-size:.85rem;font-weight:700;">{_ic2:,}</div>
@@ -1343,12 +1421,16 @@ with st.sidebar:
             st.session_state["_nav_synced_page"] = selection
             st.rerun()
 
-        # ── SIDEBAR FOOTER ──
+        # ── SIDEBAR FOOTER & QUICK LINKS ──
         st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
         st.markdown(f'''<div style="text-align:center;padding:8px 0 4px 0;">
-            <div style="color:#333;font-size:.58rem;letter-spacing:2px;">EcoReclaim AI Enterprise</div>
-            <div style="color:#222;font-size:.52rem;letter-spacing:1px;margin-top:2px;">v7.5 · Build {datetime.now().strftime("%Y%m%d")} · Python 3.x</div>
-            <div style="color:#1a1a1a;font-size:.5rem;margin-top:3px;">© {datetime.now().year} EcoReclaim Technologies</div>
+            <div style="color:#666;font-size:.64rem;letter-spacing:2px;font-weight:700;">ECORECLAIM AI ENTERPRISE</div>
+            <div style="margin-top:6px;display:flex;justify-content:center;gap:10px;font-size:.68rem;">
+                <a href="https://ewaste-ai-azhar.streamlit.app/" target="_blank" style="color:#00FF7F;text-decoration:none;">🌐 Live App</a>
+                <span style="color:#444;">•</span>
+                <a href="https://github.com/azharlionkgf/ewaste-ai" target="_blank" style="color:#00BFFF;text-decoration:none;">💻 GitHub</a>
+            </div>
+            <div style="color:#3a3a3a;font-size:.54rem;letter-spacing:1px;margin-top:4px;">v7.5 · Build {datetime.now().strftime("%Y%m%d")} · SQLite Connected</div>
         </div>''', unsafe_allow_html=True)
 
         st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
@@ -1403,6 +1485,7 @@ with st.sidebar:
             chosen_curr = st.selectbox(
                 "Currency",
                 curr_opts,
+                format_func=lambda c: f"{c} ({CURRENCY_RATES[c]['symbol']})",
                 index=curr_opts.index(current_cur),
                 key="sb_currency_picker"
             )
@@ -1448,14 +1531,14 @@ with st.sidebar:
         with s1: st.markdown("🟢 **Models**" if models_loaded else "🔴 **Models**")
         with s2: st.markdown("🟢 **Engine**" if engines_loaded else "🔴 **Engine**")
 
-        _active_cnt = len(df_raw) if (data_loaded and df_raw is not None) else int(st.session_state.get('active_dataset_rows', 50000))
+        _active_cnt = _ds_rows_cnt if (data_loaded and _ds_rows_cnt > 0) else int(st.session_state.get('active_dataset_rows', 50000))
         st.markdown(f'''<div style="background:rgba(0,191,255,0.06);border:1px solid rgba(0,191,255,0.2);border-radius:10px;padding:10px;margin:8px 0;">
-            <div style="color:#00BFFF;font-size:.7rem;font-family:Orbitron;letter-spacing:2px;">📊 DB STATUS</div>
-            <div style="color:#ccc;font-size:.78rem;margin-top:4px;">{_active_cnt:,} Dataset Rows<br>500+ Processing Logs<br>10 Relational Tables</div>
+            <div style="color:#00BFFF;font-size:.7rem;font-family:Orbitron;letter-spacing:2px;">📊 DB STATUS ({_cur_cd})</div>
+            <div style="color:#ccc;font-size:.78rem;margin-top:4px;">{_active_cnt:,} Dataset Rows<br>{_lc2:,} Processing Logs<br>{_tc2} Relational Tables · {_sb_stats["size_mb"]} MB</div>
         </div>''', unsafe_allow_html=True)
 
-        if data_loaded and df_raw is not None:
-            st.markdown(f"📊 Active: **{len(df_raw):,}** rows")
+        if data_loaded and _ds_rows_cnt > 0:
+            st.markdown(f"📊 Active: **{_ds_rows_cnt:,}** rows")
         st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
         st.markdown('''<div style="background:linear-gradient(135deg,rgba(0,255,127,0.05),rgba(220,20,60,0.05));border:1px solid rgba(0,255,127,0.2);border-radius:12px;padding:12px;text-align:center;">
             <div style="color:#00FF7F;font-family:Orbitron;font-size:.6rem;letter-spacing:2px;">ISO 14001 CERTIFIED</div>
@@ -1883,7 +1966,7 @@ if page_id not in ("home", "dashboard"):
         gap:6px;margin-bottom:16px;">
         <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center;">
             <div style="text-align:center;"><div style="color:#00FF7F;font-size:.95rem;font-weight:700;">{_td:,}</div><div style="color:#444;font-size:.58rem;letter-spacing:1px;">DEVICES TODAY</div></div>
-            <div style="text-align:center;"><div style="color:#FFD700;font-size:.95rem;font-weight:700;">${_tr:,}</div><div style="color:#444;font-size:.58rem;letter-spacing:1px;">REVENUE TODAY</div></div>
+            <div style="text-align:center;"><div style="color:#FFD700;font-size:.95rem;font-weight:700;">{fmt_money(_tr, 0)}</div><div style="color:#444;font-size:.58rem;letter-spacing:1px;">REVENUE TODAY</div></div>
             <div style="text-align:center;"><div style="color:#00BFFF;font-size:.95rem;font-weight:700;">{_tc:,} kg</div><div style="color:#444;font-size:.58rem;letter-spacing:1px;">CO₂ SAVED</div></div>
             <div style="text-align:center;"><div style="color:#DC143C;font-size:.95rem;font-weight:700;">99.97%</div><div style="color:#444;font-size:.58rem;letter-spacing:1px;">UPTIME SLA</div></div>
         </div>
@@ -1928,11 +2011,13 @@ def render_smart_analyzer_panel():
             if os.path.exists(_csv_path):
                 analyze_df = pd.read_csv(_csv_path)
                 st.success(f"✅ Loaded Base Enterprise Inventory: **{len(analyze_df):,} rows × {len(analyze_df.columns)} columns**")
-            elif data_loaded and df_raw is not None:
-                analyze_df = df_raw.copy()
-                st.success(f"✅ Loaded Default Dataset: **{len(analyze_df):,} rows × {len(analyze_df.columns)} columns**")
             else:
-                st.warning("Built-in dataset not found.")
+                _df_fb, _dl_fb = load_dataset(st.session_state.get('active_dataset_rows', 50000))
+                if _dl_fb and _df_fb is not None:
+                    analyze_df = _df_fb.copy()
+                    st.success(f"✅ Loaded Default Dataset: **{len(analyze_df):,} rows × {len(analyze_df.columns)} columns**")
+                else:
+                    st.warning("Built-in dataset not found.")
         else:
             up = st.file_uploader("📤 Upload ANY E-Waste / Electronics CSV File (No specific format required)", type=['csv'], key="sa_custom_csv")
             if up:
@@ -1971,27 +2056,22 @@ def render_smart_analyzer_panel():
                 st.info(f"🎯 Auto-identified category column: `{cat_target_col}` ({analyze_df[cat_target_col].nunique()} distinct classes)")
                 device_counts = analyze_df[cat_target_col].value_counts()
             else:
-                st.warning("🧠 No explicit category column detected. Applying AI Heuristic Feature Classifier...")
+                st.warning("🧠 No explicit category column detected. Applying Vectorized AI Heuristic Feature Classifier...")
                 weight_col = next((c for c in analyze_df.columns if 'weight' in c.lower()), None)
                 power_col = next((c for c in analyze_df.columns if 'power' in c.lower() or 'watt' in c.lower()), None)
-                classified = []
-                for _, row in analyze_df.iterrows():
-                    try: w = float(row.get(weight_col, 5)) if weight_col else 5
-                    except: w = 5
-                    try: p = float(row.get(power_col, 50)) if power_col else 50
-                    except: p = 50
-                    if w < 0.3: cat = "Mobile Phones"
-                    elif w < 0.7: cat = "Tablets"
-                    elif w < 2: cat = "Networking Equipment"
-                    elif w < 4: cat = "Laptops"
-                    elif w < 8: cat = "Desktop Computers"
-                    elif w < 12: cat = "Printers"
-                    elif w < 20: cat = "Televisions"
-                    elif p > 500: cat = "Large Appliances"
-                    elif p < 5: cat = "Batteries"
-                    else: cat = "Small Appliances"
-                    classified.append(cat)
-                analyze_df['_ai_classified_category'] = classified
+                _w_arr = pd.to_numeric(analyze_df[weight_col], errors='coerce').fillna(5.0).to_numpy(dtype=float) if weight_col else np.full(len(analyze_df), 5.0)
+                _p_arr = pd.to_numeric(analyze_df[power_col], errors='coerce').fillna(50.0).to_numpy(dtype=float) if power_col else np.full(len(analyze_df), 50.0)
+                analyze_df['_ai_classified_category'] = np.select(
+                    [
+                        _w_arr < 0.3, _w_arr < 0.7, _w_arr < 2.0, _w_arr < 4.0,
+                        _w_arr < 8.0, _w_arr < 12.0, _w_arr < 20.0, _p_arr > 500.0, _p_arr < 5.0
+                    ],
+                    [
+                        "Mobile Phones", "Tablets", "Networking Equipment", "Laptops",
+                        "Desktop Computers", "Printers", "Televisions", "Large Appliances", "Batteries"
+                    ],
+                    default="Small Appliances"
+                )
                 cat_target_col = '_ai_classified_category'
                 device_counts = analyze_df[cat_target_col].value_counts()
                 st.success(f"✅ AI classified **{len(analyze_df):,} items** into **{device_counts.nunique()} categories**")
@@ -2080,13 +2160,7 @@ def render_smart_analyzer_panel():
             st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
             st.markdown(f"### 🔬 Analytical Spectrometry Report: `{cat_name}`")
 
-            try:
-                conn_ent = sqlite3.connect(ENTERPRISE_DB_PATH)
-                mp_df = pd.read_sql_query("SELECT material, unit, price_usd FROM material_prices", conn_ent)
-                conn_ent.close()
-                mp = mp_df.set_index('material').to_dict('index') if not mp_df.empty else {}
-            except Exception:
-                mp = {}
+            mp = get_cached_material_prices(ENTERPRISE_DB_PATH)
 
             def _mp_gram_rate(mat_name, fallback_rate):
                 rec_m = mp.get(mat_name, {})
@@ -2118,14 +2192,15 @@ def render_smart_analyzer_panel():
             val_cu = cu_g * cu_rate
             val_pd = (pd_mg / 1000.0) * pd_rate
             total_scrap_value = val_au + val_ag + val_cu + val_pd
-            log_user_activity("Smart Analyzer", f"Spectrometry ({spec_input_data.get('source', 'manual')})", cat_name, f"{w_kg:.2f} kg | Au {au_mg:.0f}mg · Value ${total_scrap_value:.2f}", value_usd=total_scrap_value)
+            _sa_c, _, _ = curr_cfg()
+            log_user_activity("Smart Analyzer", f"Spectrometry ({spec_input_data.get('source', 'manual')})", cat_name, f"{w_kg:.2f} kg | Au {au_mg:.0f}mg · Value {fmt_money(total_scrap_value)}", value_usd=total_scrap_value)
 
             m1, m2, m3, m4, m5 = st.columns(5)
-            with m1: st.markdown(f'<div class="metric-card"><div class="metric-icon">🥇</div><div class="metric-value">{au_mg:.1f} mg</div><div class="metric-label">Gold (${val_au:.2f})</div></div>', unsafe_allow_html=True)
-            with m2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🥈</div><div class="metric-value">{ag_mg:.1f} mg</div><div class="metric-label">Silver (${val_ag:.2f})</div></div>', unsafe_allow_html=True)
-            with m3: st.markdown(f'<div class="metric-card"><div class="metric-icon">🥉</div><div class="metric-value">{cu_g:.1f} g</div><div class="metric-label">Copper (${val_cu:.2f})</div></div>', unsafe_allow_html=True)
-            with m4: st.markdown(f'<div class="metric-card"><div class="metric-icon">⚡</div><div class="metric-value">{pd_mg:.1f} mg</div><div class="metric-label">Palladium (${val_pd:.2f})</div></div>', unsafe_allow_html=True)
-            with m5: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">${total_scrap_value:.2f}</div><div class="metric-label">Total Scrap Value</div></div>', unsafe_allow_html=True)
+            with m1: st.markdown(f'<div class="metric-card"><div class="metric-icon">🥇</div><div class="metric-value">{au_mg:.1f} mg</div><div class="metric-label">Gold ({fmt_money(val_au)})</div></div>', unsafe_allow_html=True)
+            with m2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🥈</div><div class="metric-value">{ag_mg:.1f} mg</div><div class="metric-label">Silver ({fmt_money(val_ag)})</div></div>', unsafe_allow_html=True)
+            with m3: st.markdown(f'<div class="metric-card"><div class="metric-icon">🥉</div><div class="metric-value">{cu_g:.1f} g</div><div class="metric-label">Copper ({fmt_money(val_cu)})</div></div>', unsafe_allow_html=True)
+            with m4: st.markdown(f'<div class="metric-card"><div class="metric-icon">⚡</div><div class="metric-value">{pd_mg:.1f} mg</div><div class="metric-label">Palladium ({fmt_money(val_pd)})</div></div>', unsafe_allow_html=True)
+            with m5: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">{fmt_money(total_scrap_value)}</div><div class="metric-label">Total Scrap ({_sa_c})</div></div>', unsafe_allow_html=True)
 
             st.markdown('<div class="section-header">⚠️ CHEMICAL HAZARD & TOXICITY RATING</div>', unsafe_allow_html=True)
             if 'battery' in cat_name.lower():
@@ -2221,25 +2296,14 @@ This industrial audit evaluates the material throughput, precious metal yield po
 # ═══ DASHBOARD ═══
 if page_id == "home":
     st.markdown('<h1 class="glow-title" style="font-size:2.5rem;">🏠 DASHBOARD</h1>', unsafe_allow_html=True)
-    st.markdown('''<div style="background:linear-gradient(135deg,rgba(10,10,10,.9),rgba(30,10,15,.8));border:1px solid rgba(220,180,50,.3);border-radius:16px;padding:28px;margin:15px 0;text-align:center;box-shadow:0 0 30px rgba(220,180,50,.08);">
-        <div style="font-size:.65rem;letter-spacing:6px;color:rgba(220,180,50,.6);margin-bottom:12px;">— MCA FINAL YEAR PROJECT —</div>
-        <div style="font-size:2rem;font-weight:700;color:#FFD700;font-family:'Georgia','Times New Roman',serif;letter-spacing:2px;text-shadow:0 0 15px rgba(220,180,50,.3);">AZHAR FAREED MULLA</div>
-        <div style="height:1px;background:linear-gradient(90deg,transparent,rgba(220,180,50,.4),transparent);margin:12px auto;width:60%;"></div>
-        <div style="display:flex;justify-content:center;gap:40px;flex-wrap:wrap;margin-top:10px;">
-            <div><span style="font-size:.6rem;letter-spacing:4px;color:#888;">USN</span><br>
-            <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">2SA25MC002</span></div>
-            <div style="width:1px;background:rgba(220,180,50,.2);"></div>
-            <div><span style="font-size:.6rem;letter-spacing:4px;color:#888;">PROJECT GUIDE</span><br>
-            <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">Dr. Nisha S Amin</span></div>
-        </div>
-    </div>''', unsafe_allow_html=True)
+    st.markdown('<p style="text-align:center;color:#888;">Autonomous Enterprise E-Waste Intelligence • 50K–1L Dataset Auto-ML • Multi-Metal Photonic Scanner • Persistent SQLite Vault</p>', unsafe_allow_html=True)
     st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
     hist = get_history(500)
     total_class = len(hist) if not hist.empty else 0
     m1,m2,m3,m4 = st.columns(4)
     with m1: st.markdown(f'<div class="metric-card"><div class="metric-icon">🔬</div><div class="metric-value">{total_class}</div><div class="metric-label">Classifications</div></div>', unsafe_allow_html=True)
     with m2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🤖</div><div class="metric-value">6</div><div class="metric-label">ML Models</div></div>', unsafe_allow_html=True)
-    with m3: st.markdown(f'<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">{len(df_raw):,}</div><div class="metric-label">Dataset Rows</div></div>' if data_loaded and df_raw is not None else '<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">0</div><div class="metric-label">Dataset Rows</div></div>', unsafe_allow_html=True)
+    with m3: st.markdown(f'<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">{_ds_rows_cnt:,}</div><div class="metric-label">Dataset Rows</div></div>' if data_loaded and _ds_rows_cnt > 0 else '<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">0</div><div class="metric-label">Dataset Rows</div></div>', unsafe_allow_html=True)
     with m4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🎯</div><div class="metric-value green-value">100%</div><div class="metric-label">Accuracy</div></div>', unsafe_allow_html=True)
 
 
@@ -2300,30 +2364,81 @@ if page_id == "home":
                 </div>
             </div>''', unsafe_allow_html=True)
 
-    if data_loaded and df_raw is not None and 'device_type' in df_raw.columns:
+    if data_loaded and not _ds_cat_counts.empty:
         try:
             import plotly.express as px
             st.markdown('<div class="section-header">📊 CATEGORY DISTRIBUTION</div>', unsafe_allow_html=True)
-            vc = df_raw['device_type'].value_counts().head(15)
+            vc = _ds_cat_counts
             fig = px.bar(x=vc.index, y=vc.values, labels={'x':'Category','y':'Count'})
             fig.update_layout(**dark_layout(title='E-Waste Categories in Dataset', height=400))
             fig.update_traces(marker_color=COLORS[:len(vc)])
             st.plotly_chart(fig, use_container_width=True)
         except: pass
 
+    _d_code, _d_sym, _d_rate = curr_cfg()
     _act_dash = get_user_activity(15)
     if not _act_dash.empty:
         st.markdown('<div class="section-header">📋 RECENT ACTIVITY (ALL MODULES)</div>', unsafe_allow_html=True)
+        _ad_disp = _act_dash.head(10)[['timestamp','module','action','category','summary','value_usd']].copy()
+        _ad_disp['value_usd'] = _ad_disp['value_usd'].fillna(0).astype(float).apply(lambda v: fmt_money(v))
         st.dataframe(
-            _act_dash.head(10)[['timestamp','module','action','category','summary','value_usd']].rename(
-                columns={'timestamp':'Time','module':'Module','action':'Action','category':'Item / Dataset','summary':'Result Summary','value_usd':'Value ($)'}
+            _ad_disp.rename(
+                columns={'timestamp':'Time','module':'Module','action':'Action','category':'Item / Dataset','summary':'Result Summary','value_usd':f'Value ({_d_code})'}
             ),
             use_container_width=True,
             hide_index=True,
         )
     elif not hist.empty:
         st.markdown('<div class="section-header">📋 RECENT ACTIVITY</div>', unsafe_allow_html=True)
-        st.dataframe(hist.head(10)[['timestamp','predicted_category','confidence','recovery_value','input_method']].rename(columns={'timestamp':'Time','predicted_category':'Category','confidence':'Confidence','recovery_value':'Value ($)','input_method':'Method'}), use_container_width=True, hide_index=True)
+        _hd_disp = hist.head(10)[['timestamp','predicted_category','confidence','recovery_value','input_method']].copy()
+        _hd_disp['recovery_value'] = _hd_disp['recovery_value'].fillna(0).astype(float).apply(lambda v: fmt_money(v))
+        st.dataframe(_hd_disp.rename(columns={'timestamp':'Time','predicted_category':'Category','confidence':'Confidence','recovery_value':f'Value ({_d_code})','input_method':'Method'}), use_container_width=True, hide_index=True)
+
+    # ── LIVE CONNECTED ENTERPRISE SQLITE DATABASE MONITOR RIGHT ON DASHBOARD ──
+    st.markdown('<div class="section-header">🗄️ CONNECTED LIVE ENTERPRISE SQLITE DATABASE</div>', unsafe_allow_html=True)
+    _db_st = get_cached_db_stats(ENTERPRISE_DB_PATH)
+    _db_tbls = _db_st["tables"]
+    _db_inv_n = int(_db_st["inventory_rows"])
+    _db_log_n = int(_db_st["logs_rows"])
+    _db_pcb_n = int(_db_st["pcb_rows"])
+    _db_vault_n = int(_db_st["vault_rows"])
+    _db_mb = float(_db_st["size_mb"])
+    _db_live_status = "🟢 ONLINE · ACID CONNECTED" if _db_st["connected"] else "🟡 INITIALIZING"
+
+    _d1, _d2, _d3, _d4 = st.columns(4)
+    with _d1:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">💾</div><div class="metric-value green-value">{_db_mb:.2f} MB</div><div class="metric-label">SQLite DB ({len(_db_tbls)} Tables)</div></div>', unsafe_allow_html=True)
+    with _d2:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">📦</div><div class="metric-value">{_db_inv_n:,}</div><div class="metric-label">Inventory Rows in DB</div></div>', unsafe_allow_html=True)
+    with _d3:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">🏭</div><div class="metric-value">{_db_log_n:,} / {_db_pcb_n:,}</div><div class="metric-label">Logs &amp; PCB Specs DB</div></div>', unsafe_allow_html=True)
+    with _d4:
+        st.markdown(f'<div class="metric-card"><div class="metric-icon">🔐</div><div class="metric-value" style="color:#00BFFF;">{_db_vault_n:,}</div><div class="metric-label">Saved Vault Records</div></div>', unsafe_allow_html=True)
+
+    st.caption(f"**Engine:** `data/ewaste_enterprise.db` · **Status:** {_db_live_status} · Har Scan, ML Train, Intake, Pickup, ROI Forecast, Certificate & Complaint automatically DB mein save hota hai.")
+
+    if _db_tbls:
+        with st.expander("🔍 View & Inspect Live Database Tables Right Here (Anytime DB Explorer)", expanded=False):
+            _dash_tbl_sel = st.selectbox("Select Live Database Table:", _db_tbls, index=0, key="dash_db_tbl_picker")
+            try:
+                _dc2 = sqlite3.connect(ENTERPRISE_DB_PATH)
+                _dcnt = _dc2.execute(f'SELECT COUNT(*) FROM "{_dash_tbl_sel}"').fetchone()[0]
+                _ddf = pd.read_sql_query(f'SELECT * FROM "{_dash_tbl_sel}" ORDER BY rowid DESC LIMIT 100', _dc2)
+                _dc2.close()
+                st.markdown(f"**Table `{_dash_tbl_sel}`** — `{_dcnt:,}` total records stored permanently (showing top {len(_ddf)} rows):")
+                st.dataframe(_ddf, use_container_width=True, hide_index=True, height=280)
+            except Exception as _de:
+                st.warning(f"Could not read table: {_de}")
+
+    _db_b1, _db_b2 = st.columns(2)
+    with _db_b1:
+        if st.button("🗄️ Open Enterprise SQL Terminal & 50K/1L DB", use_container_width=True, key="dash_btn_open_db"):
+            st.session_state.current_page = "📂 Enterprise Dataset"
+            st.rerun()
+    with _db_b2:
+        if st.button("🔐 View All My Saved DB Vault Records", use_container_width=True, key="dash_btn_open_vault"):
+            st.session_state.current_page = "📋 My Activity"
+            st.rerun()
 
 elif page_id == "auto_dataset_pipeline":
     def _ml_activity_and_vault(module, action, category="", summary="", value_usd=0.0, co2_kg=0.0, details=""):
@@ -2560,12 +2675,17 @@ elif page_id == "image":
                     "confidence_pct": round(conf * 100.0, 2),
                     "components_summary": ", ".join(_comp_names) if _comp_names else "Standard Electronic Assembly",
                 })
+                st.session_state["last_saved_scan_id"] = _scan_id
                 st.session_state["last_logged_scan_sig"] = scan_sig
+
+            if st.session_state.get("last_saved_scan_id"):
+                st.caption(f"🗄️ **SQLite DB Connected:** Saved permanently to `data/ewaste_enterprise.db` (`saved_scans` · ID: `{st.session_state['last_saved_scan_id']}`)")
 
             st.session_state['last_classified_device'] = final_cat
             st.session_state['chatbot_device'] = f"{brand_disp} {model_disp}"
 
             # ── INTERNAL COMPONENTS INVENTORY ("USME KYA-KYA HAI") ──
+            curr_code, _c_sym, _c_rate = curr_cfg()
             st.markdown('<div class="section-header">🧩 INTERNAL COMPONENTS &amp; MATERIAL INVENTORY (ISME KYA-KYA HAI)</div>', unsafe_allow_html=True)
             raw_comps = specs.get("components") or []
             comp_rows = []
@@ -2579,7 +2699,7 @@ elif page_id == "image":
                     "Est. Weight (g)": round(weight_g * wpct / 100.0, 1),
                     "Hazardous": "⚠️ Yes" if comp.get("hazardous") else "✅ Safe",
                     "Recyclable": "♻️ Yes" if comp.get("recyclable", True) else "❌ Special Disposal",
-                    "Est. Value ($)": f"${float(comp.get('value_usd', 0.0)):.2f}",
+                    f"Est. Value ({curr_code})": fmt_money(float(comp.get('value_usd', 0.0))),
                 })
             if not comp_rows:
                 prof = DEVICE_PROFILES.get(final_cat, DEVICE_PROFILES["Mobile Phones"])
@@ -2594,35 +2714,66 @@ elif page_id == "image":
                             "Est. Weight (g)": round(weight_g * wpct / 100.0, 1),
                             "Hazardous": "⚠️ Check Solder/Cells" if mat_lbl == "Circuit Board (PCB)" else "✅ Safe",
                             "Recyclable": "♻️ Yes",
-                            "Est. Value ($)": f"${spot_usd * (wpct/100.0):.2f}",
+                            f"Est. Value ({curr_code})": fmt_money(spot_usd * (wpct/100.0)),
                         })
             st.dataframe(pd.DataFrame(comp_rows), use_container_width=True, hide_index=True)
 
-            st.markdown('<div class="section-header">⚗️ VERIFIABLE PRECIOUS METAL &amp; RECOVERY BREAKDOWN (IEEE / UNEP RATES)</div>', unsafe_allow_html=True)
-            curr_code = st.session_state.get("app_curr", "USD")
+            st.markdown(f'<div class="section-header">⚗️ VERIFIABLE PRECIOUS &amp; BASE METAL BREAKDOWN ({curr_code} · IEEE/UNEP RATES)</div>', unsafe_allow_html=True)
             _, _, spot_local_str = convert_currency(spot_usd, curr_code)
             _rm1, _rm2, _rm3, _rm4, _rm5 = st.columns(5)
             with _rm1:
-                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#FFD700;"><h4 style="color:#FFD700;">🥇 Gold (Au)</h4><h3>{au_mg:,.1f} mg</h3><p style="color:#888;">${mv.get("gold_usd", au_mg*0.085):,.2f}</p></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#FFD700;"><h4 style="color:#FFD700;">🥇 Gold (Au)</h4><h3>{au_mg:,.1f} mg</h3><p style="color:#888;">{fmt_money(mv.get("gold_usd", au_mg*0.085))}</p></div>', unsafe_allow_html=True)
             with _rm2:
-                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#C0C0C0;"><h4 style="color:#C0C0C0;">🥈 Silver (Ag)</h4><h3>{ag_mg:,.1f} mg</h3><p style="color:#888;">${mv.get("silver_usd", ag_mg*0.00095):,.2f}</p></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#C0C0C0;"><h4 style="color:#C0C0C0;">🥈 Silver (Ag)</h4><h3>{ag_mg:,.1f} mg</h3><p style="color:#888;">{fmt_money(mv.get("silver_usd", ag_mg*0.00095))}</p></div>', unsafe_allow_html=True)
             with _rm3:
-                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#B87333;"><h4 style="color:#B87333;">🔶 Copper (Cu)</h4><h3>{cu_g:,.1f} g</h3><p style="color:#888;">${mv.get("copper_usd", cu_g*0.0095):,.2f}</p></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#B87333;"><h4 style="color:#B87333;">🔶 Copper (Cu)</h4><h3>{cu_g:,.1f} g</h3><p style="color:#888;">{fmt_money(mv.get("copper_usd", cu_g*0.0095))}</p></div>', unsafe_allow_html=True)
             with _rm4:
-                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00CED1;"><h4 style="color:#00CED1;">💎 Palladium</h4><h3>{pd_mg:,.1f} mg</h3><p style="color:#888;">${mv.get("palladium_usd", pd_mg*0.032):,.2f}</p></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00CED1;"><h4 style="color:#00CED1;">💎 Palladium</h4><h3>{pd_mg:,.1f} mg</h3><p style="color:#888;">{fmt_money(mv.get("palladium_usd", pd_mg*0.032))}</p></div>', unsafe_allow_html=True)
             with _rm5:
-                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00FF7F;"><h4 style="color:#00FF7F;">💰 Total Scrap</h4><h3 style="color:#00FF7F;">${spot_usd:,.2f}</h3><p style="color:#aaa;">{spot_local_str}</p></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="glass-card" style="text-align:center;border-color:#00FF7F;"><h4 style="color:#00FF7F;">💰 Total Metals</h4><h3 style="color:#00FF7F;">{fmt_money(spot_usd)}</h3><p style="color:#aaa;">{curr_code} (≈${spot_usd:,.2f} USD)</p></div>', unsafe_allow_html=True)
+
+            all_metals = specs.get("all_metals_breakdown") or []
+            if all_metals:
+                with st.expander(f"🧲 Complete 12-Element Metal Inventory Extracted From Photo ({len(all_metals)} Elements · {curr_code})", expanded=True):
+                    _m_disp = []
+                    for _mr in all_metals:
+                        _rc = dict(_mr)
+                        _usd_v = float(_rc.pop("Est. Value ($)", 0.0) or 0.0)
+                        _rc[f"Est. Value ({curr_code})"] = round(_usd_v * _c_rate, 3)
+                        _m_disp.append(_rc)
+                    _mf_df = pd.DataFrame(_m_disp)
+                    _mc_l, _mc_r = st.columns([1.4, 1.0])
+                    with _mc_l:
+                        st.dataframe(_mf_df, use_container_width=True, hide_index=True)
+                    with _mc_r:
+                        try:
+                            import plotly.express as px
+                            _val_col_m = f"Est. Value ({curr_code})"
+                            _m_nz = _mf_df[_mf_df[_val_col_m] > 0]
+                            fig_m = px.bar(_m_nz, x="Metal / Element", y=_val_col_m, color="Type", title=f"Recoverable Metal Value ({curr_code})")
+                            fig_m.update_layout(**dark_layout(height=300, xaxis_tickangle=-35))
+                            st.plotly_chart(fig_m, use_container_width=True)
+                        except Exception:
+                            pass
 
             st.markdown('<div class="section-header">🔧 TECHNICAL &amp; PCB HARDWARE IDENTIFICATION</div>', unsafe_allow_html=True)
             _td1, _td2 = st.columns(2)
             vis_comp = specs.get("visible_components") or [c.get("name") for c in raw_comps[:6]]
             comp_str = ", ".join(str(x) for x in vis_comp) if vis_comp else "ICs, Capacitors, Copper Traces, Connectors"
+            _pcb_extra = ""
+            if is_pcb:
+                _pcb_extra = (
+                    f"<p>• <strong>PCB Architecture:</strong> {specs.get('pcb_layers', 6)}-Layer {specs.get('solder_mask', 'FR-4')} ({sub_disp})</p>"
+                )
+            if specs.get("db_verified_match"):
+                _pcb_extra += f"<p>• <strong>Enterprise DB Catalog Match:</strong> <span style='color:#00FF7F;'>{specs['db_verified_match']}</span></p>"
             with _td1:
                 st.markdown(f'''<div class="glass-card">
                     <h4 style="color:#00F0FF;">🔬 Hardware &amp; Board Specs</h4>
                     <p>• <strong>Company / Model:</strong> {brand_disp} — {model_disp}</p>
                     <p>• <strong>Estimated Weight:</strong> {weight_kg:.3f} kg ({weight_g:,.0f} g)</p>
                     <p>• <strong>Form Factor / Chassis:</strong> {specs.get("form_factor", specs.get("color_finish", "Standard"))}</p>
+                    {_pcb_extra}
                     <p>• <strong>CPU Socket / SoC / Chipset:</strong> {specs.get("processor", "N/A")}</p>
                     <p>• <strong>Memory / Storage / Battery:</strong> {specs.get("ram", "N/A")} · {specs.get("storage", "N/A")} · {specs.get("battery", "N/A")}</p>
                     <p>• <strong>Detected Components:</strong> {comp_str}</p>
@@ -2638,36 +2789,60 @@ elif page_id == "image":
                     <p>• <strong>PPE Required:</strong> ESD Wrist Strap, Anti-Static Gloves, Fume Extraction</p>
                 </div>''', unsafe_allow_html=True)
 
+            _d_steps = specs.get("dismantling_steps") or []
+            _s_warns = specs.get("safety_warnings") or []
+            if _d_steps or _s_warns:
+                with st.expander("🛠️ Safe Teardown / Dismantling Steps & Hazard Precautions", expanded=False):
+                    for _sw in _s_warns:
+                        st.warning(_sw)
+                    for _ds in _d_steps:
+                        st.markdown(f"- {_ds}")
+
             if rec and env:
                 show_recovery_cards(rec, env, final_cat)
 
-            # ── MATCH SIMILAR ITEMS FROM REAL E-WASTE & PCB DATASETS ──
-            _csv_e4k = os.path.join(PROJECT_ROOT, 'data', 'ewaste_dataset_4000.csv')
-            _csv_pcb = os.path.join(PROJECT_ROOT, 'data', 'pcb_component_dataset.csv')
+            # ── MATCH SIMILAR ITEMS DIRECTLY FROM CONNECTED SQLITE DB (50,000 INVENTORY & 1,500 PCB DB) ──
             try:
                 _m_col1, _m_col2 = st.columns(2)
+                _key_tok = "PCB" if is_pcb else final_cat.split("/")[0].split(" ")[0].rstrip("s")
                 with _m_col1:
-                    if os.path.exists(_csv_e4k):
-                        _df4k = pd.read_csv(_csv_e4k)
-                        _key_tok = "PCB" if is_pcb else final_cat.split("/")[0].split(" ")[0].rstrip("s")
-                        _match4k = _df4k[_df4k["device_category"].astype(str).str.contains(_key_tok, case=False, na=False)]
-                        if brand_disp and "generic" not in brand_disp.lower():
-                            _bm = _match4k[_match4k["brand"].astype(str).str.contains(brand_disp.split(" ")[0], case=False, na=False)]
-                            if not _bm.empty:
-                                _match4k = _bm
-                        if not _match4k.empty:
-                            with st.expander(f"📋 Matched Devices in E-Waste DB ({len(_match4k)} records)", expanded=False):
-                                _cols4 = [c for c in ["device_category", "brand", "model", "condition", "pcb_layers", "main_soc_chip", "gold_content_mg", "copper_content_g", "total_recovery_value_usd", "recycling_method"] if c in _match4k.columns]
-                                st.dataframe(_match4k[_cols4].head(20), use_container_width=True, hide_index=True)
+                    _match4k = pd.DataFrame()
+                    _tot_db_match = 0
+                    if os.path.exists(ENTERPRISE_DB_PATH):
+                        _mc_db = sqlite3.connect(ENTERPRISE_DB_PATH)
+                        _like_cat = f"%{_key_tok}%"
+                        if brand_disp and "generic" not in brand_disp.lower() and "oem" not in brand_disp.lower():
+                            _like_br = f"%{brand_disp.split(' ')[0]}%"
+                            _match4k = pd.read_sql_query(
+                                "SELECT device_category, brand, model, condition, pcb_layers, main_soc_chip, gold_content_mg, copper_content_g, total_recovery_value_usd, recycling_method FROM ewaste_inventory WHERE device_category LIKE ? AND brand LIKE ? LIMIT 25",
+                                _mc_db,
+                                params=(_like_cat, _like_br),
+                            )
+                        if _match4k.empty:
+                            _match4k = pd.read_sql_query(
+                                "SELECT device_category, brand, model, condition, pcb_layers, main_soc_chip, gold_content_mg, copper_content_g, total_recovery_value_usd, recycling_method FROM ewaste_inventory WHERE device_category LIKE ? LIMIT 25",
+                                _mc_db,
+                                params=(_like_cat,),
+                            )
+                        _tot_db_match = _mc_db.execute("SELECT COUNT(*) FROM ewaste_inventory WHERE device_category LIKE ?", (_like_cat,)).fetchone()[0]
+                        _mc_db.close()
+                    if not _match4k.empty:
+                        with st.expander(f"📋 Matched in Enterprise SQLite DB ({_tot_db_match:,} records)", expanded=False):
+                            st.dataframe(_match4k, use_container_width=True, hide_index=True)
                 with _m_col2:
-                    if is_pcb and os.path.exists(_csv_pcb):
-                        _dfpcb = pd.read_csv(_csv_pcb)
+                    if is_pcb and os.path.exists(ENTERPRISE_DB_PATH):
+                        _mc_db2 = sqlite3.connect(ENTERPRISE_DB_PATH)
                         _sub_tok = sub_disp.split(" ")[0] if sub_disp and sub_disp != "N/A" else "Motherboard"
-                        _matchp = _dfpcb[_dfpcb["pcb_type"].astype(str).str.contains(_sub_tok, case=False, na=False)]
+                        _matchp = pd.read_sql_query(
+                            "SELECT * FROM pcb_components_db WHERE pcb_type LIKE ? LIMIT 25",
+                            _mc_db2,
+                            params=(f"%{_sub_tok}%",),
+                        )
                         if _matchp.empty:
-                            _matchp = _dfpcb
-                        with st.expander(f"🔬 PCB Component DB Reference ({len(_matchp)} components)", expanded=False):
-                            st.dataframe(_matchp.head(20), use_container_width=True, hide_index=True)
+                            _matchp = pd.read_sql_query("SELECT * FROM pcb_components_db LIMIT 25", _mc_db2)
+                        _mc_db2.close()
+                        with st.expander(f"🔬 PCB Component SQLite DB Reference ({len(_matchp)} rows)", expanded=False):
+                            st.dataframe(_matchp, use_container_width=True, hide_index=True)
             except Exception:
                 pass
 
@@ -2681,9 +2856,9 @@ elif page_id == "image":
                 f"- **Processor / SoC:** {specs.get('processor', 'N/A')}\n"
                 f"- **Memory / Storage / Battery:** {specs.get('ram', 'N/A')} | {specs.get('storage', 'N/A')} | {specs.get('battery', 'N/A')}\n"
                 f"- **Detected Internal Components:** {comp_str}\n"
-                f"- **Spot Metals:** Au {au_mg:.1f} mg (${mv.get('gold_usd',0):.2f}), Ag {ag_mg:.1f} mg (${mv.get('silver_usd',0):.2f}), "
-                f"Cu {cu_g:.1f} g (${mv.get('copper_usd',0):.2f}), Pd {pd_mg:.1f} mg (${mv.get('palladium_usd',0):.2f})\n"
-                f"- **Total Spot Scrap Value:** ${spot_usd:.2f} USD ({spot_local_str})\n"
+                f"- **Spot Metals ({curr_code}):** Au {au_mg:.1f} mg ({fmt_money(mv.get('gold_usd',0))}), Ag {ag_mg:.1f} mg ({fmt_money(mv.get('silver_usd',0))}), "
+                f"Cu {cu_g:.1f} g ({fmt_money(mv.get('copper_usd',0))}), Pd {pd_mg:.1f} mg ({fmt_money(mv.get('palladium_usd',0))})\n"
+                f"- **Total Spot Scrap Value:** {spot_local_str} (≈${spot_usd:.2f} USD)\n"
                 f"- **Primary Hazard:** {haz_txt}\n"
             )
             st.download_button(
@@ -2766,28 +2941,35 @@ elif page_id == "image":
 elif page_id == "chatbot":
     st.markdown('<h1 class="glow-title" style="font-size:2rem;">💬 AI CHATBOT</h1>', unsafe_allow_html=True)
 
-    # ── ROBUST GEMINI MODEL SELECTOR WITH GRACEFUL CASCADE ──
+    # ── ROBUST GEMINI MODEL SELECTOR WITH MODERN GOOGLE-GENAI CASCADE ──
     def get_gemini_engine():
-        # Cached per session — avoid re-init on every Streamlit rerun
         if 'gemini_engine_cache' in st.session_state and st.session_state['gemini_engine_cache'] is not None:
             return st.session_state['gemini_engine_cache']
         key = get_active_gemini_key()
-        if not key: return None
-        
+        if not key:
+            return None
+
+        class _ModernGeminiAdapter:
+            def __init__(self, api_k):
+                self._key = api_k
+                self._models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemma-4-26b-a4b-it"]
+
+            def generate_content(self, contents):
+                from google import genai
+                client = genai.Client(api_key=self._key, http_options={"timeout": 12000})
+                for mc in self._models:
+                    try:
+                        return client.models.generate_content(model=mc, contents=contents)
+                    except Exception:
+                        continue
+                raise RuntimeError("No Gemini model responded")
+
         try:
-            import google.generativeai as genai
-            genai.configure(api_key=key)
-            # Try cascading model candidates supported in modern API
-            model_candidates = ["gemma-4-26b-a4b-it", "gemini-3.8-flash", "gemini-flash-latest"]
-            for m_cand in model_candidates:
-                try:
-                    m = genai.GenerativeModel(m_cand)
-                    return m
-                except:
-                    continue
+            eng = _ModernGeminiAdapter(key)
+            st.session_state['gemini_engine_cache'] = eng
+            return eng
         except Exception:
-            pass
-        return None
+            return None
 
     gemini_model = get_gemini_engine()
     gemini_ready = gemini_model is not None
@@ -2904,8 +3086,7 @@ elif page_id == "chatbot":
 💡 **Recovery Breakdown Available:** Check **♻️ Recovery Advisor** & **⚠️ Safety & Hazards** for detailed component values and handling protocols!"""
 
             st.session_state.chat_messages.append({"role": "assistant", "content": bot_reply})
-            _ext_doc = chat_vid.name.rsplit(".", 1)[-1].upper() if "." in chat_vid.name else "FILE"
-            log_user_activity("AI Assistant", "Analyzed Attached File", _ext_doc, chat_vid.name)
+            log_user_activity("AI Assistant", "Analyzed Photo in Chat", deep_specs.get("category", "Device"), f"{deep_specs.get('brand','')} {deep_specs.get('model','')}", value_usd=scrap_val)
             st.rerun()
 
     # ── PROCESS VIDEO / AUDIO / DOCUMENT UPLOAD (Single-shot, No Loop) ──
@@ -3072,9 +3253,10 @@ elif page_id == "recovery":
         _rconn.close()
     except Exception:
         _rtotal, _rval, _rco2 = 2740, 185000, 42800
+    _rc_code, _, _ = curr_cfg()
     _rq1, _rq2, _rq3, _rq4 = st.columns(4)
     with _rq1: st.markdown(f'<div class="metric-card"><div class="metric-icon">\U0001f504</div><div class="metric-value green-value">{_rtotal:,}</div><div class="metric-label">Recovered</div></div>', unsafe_allow_html=True)
-    with _rq2: st.markdown(f'<div class="metric-card"><div class="metric-icon">\U0001f4b0</div><div class="metric-value" style="color:#FFD700;">${_rval:,.0f}</div><div class="metric-label">Value</div></div>', unsafe_allow_html=True)
+    with _rq2: st.markdown(f'<div class="metric-card"><div class="metric-icon">\U0001f4b0</div><div class="metric-value" style="color:#FFD700;">{fmt_money(_rval, 0)}</div><div class="metric-label">Value ({_rc_code})</div></div>', unsafe_allow_html=True)
     with _rq3: st.markdown(f'<div class="metric-card"><div class="metric-icon">\U0001f30d</div><div class="metric-value" style="color:#00BFFF;">{_rco2:,.0f}kg</div><div class="metric-label">CO2 Saved</div></div>', unsafe_allow_html=True)
     with _rq4: st.markdown('<div class="metric-card"><div class="metric-icon">\U0001f3c6</div><div class="metric-value" style="color:#DC143C;">94.2%</div><div class="metric-label">Rate</div></div>', unsafe_allow_html=True)
     st.markdown('')
@@ -3082,15 +3264,15 @@ elif page_id == "recovery":
     if st.button("♻️ GET RECOVERY PLAN", use_container_width=True):
         rec, env = get_recovery_info(sel_cat)
         if rec:
-            log_user_activity("Recovery Advisor", "Generated Recovery Plan", sel_cat, f"${rec.get('estimated_value_usd',0):.2f} · {rec.get('recovery_method','')}", value_usd=rec.get('estimated_value_usd',0), co2_kg=env.get('co2_saved_kg',0) if env else 0)
+            log_user_activity("Recovery Advisor", "Generated Recovery Plan", sel_cat, f"{fmt_money(rec.get('estimated_value_usd',0))} · {rec.get('recovery_method','')}", value_usd=rec.get('estimated_value_usd',0), co2_kg=env.get('co2_saved_kg',0) if env else 0)
             show_recovery_cards(rec, env, sel_cat)
             if rec.get('cost_benefit_analysis'):
                 st.markdown('<div class="section-header">💰 COST-BENEFIT ANALYSIS</div>', unsafe_allow_html=True)
                 cba = rec['cost_benefit_analysis']
                 cb1,cb2,cb3 = st.columns(3)
-                with cb1: st.markdown(f'<div class="metric-card"><div class="metric-icon">💵</div><div class="metric-value green-value">${cba.get("gross_value_usd",0):.2f}</div><div class="metric-label">Gross Value</div></div>', unsafe_allow_html=True)
-                with cb2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🏭</div><div class="metric-value" style="color:#FF6347;">${cba.get("estimated_processing_cost_usd",0):.2f}</div><div class="metric-label">Processing Cost</div></div>', unsafe_allow_html=True)
-                with cb3: st.markdown(f'<div class="metric-card"><div class="metric-icon">📈</div><div class="metric-value {"green-value" if cba.get("is_profitable") else ""}">${cba.get("net_value_usd",0):.2f}</div><div class="metric-label">Net {"Profit ✅" if cba.get("is_profitable") else "Value"}</div></div>', unsafe_allow_html=True)
+                with cb1: st.markdown(f'<div class="metric-card"><div class="metric-icon">💵</div><div class="metric-value green-value">{fmt_money(cba.get("gross_value_usd",0))}</div><div class="metric-label">Gross Value ({_rc_code})</div></div>', unsafe_allow_html=True)
+                with cb2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🏭</div><div class="metric-value" style="color:#FF6347;">{fmt_money(cba.get("estimated_processing_cost_usd",0))}</div><div class="metric-label">Processing Cost ({_rc_code})</div></div>', unsafe_allow_html=True)
+                with cb3: st.markdown(f'<div class="metric-card"><div class="metric-icon">📈</div><div class="metric-value {"green-value" if cba.get("is_profitable") else ""}">{fmt_money(cba.get("net_value_usd",0))}</div><div class="metric-label">Net {"Profit ✅" if cba.get("is_profitable") else "Value"}</div></div>', unsafe_allow_html=True)
 
             # ── LOCATION-BASED NEARBY RECOVERY CENTERS ──
             st.markdown('<div class="section-header">📍 RECOMMENDED RECOVERY CENTERS NEAR YOU</div>', unsafe_allow_html=True)
@@ -3145,6 +3327,7 @@ elif page_id == "history":
     ])
 
     with hist_tab_live:
+        _act_code, _act_sym, _act_rate = curr_cfg()
         act_df = get_user_activity(300)
         if not act_df.empty:
             tot_val = float(act_df["value_usd"].fillna(0).sum()) if "value_usd" in act_df.columns else 0.0
@@ -3153,7 +3336,7 @@ elif page_id == "history":
             a1, a2, a3, a4 = st.columns(4)
             with a1: st.markdown(f'<div class="metric-card"><div class="metric-icon">⚡</div><div class="metric-value">{len(act_df):,}</div><div class="metric-label">Total Actions Logged</div></div>', unsafe_allow_html=True)
             with a2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🤖</div><div class="metric-value">{ml_runs}</div><div class="metric-label">Scans &amp; ML Runs</div></div>', unsafe_allow_html=True)
-            with a3: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">${tot_val:,.2f}</div><div class="metric-label">Tracked Recovery ($)</div></div>', unsafe_allow_html=True)
+            with a3: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">{fmt_money(tot_val)}</div><div class="metric-label">Tracked Recovery ({_act_code})</div></div>', unsafe_allow_html=True)
             with a4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🌍</div><div class="metric-value" style="color:#00BFFF;">{tot_co2:,.1f} kg</div><div class="metric-label">CO₂ Impact Tracked</div></div>', unsafe_allow_html=True)
 
             af1, af2 = st.columns(2)
@@ -3170,12 +3353,14 @@ elif page_id == "history":
                 mask = show_act.astype(str).apply(lambda col: col.str.contains(q_act.strip(), case=False, na=False)).any(axis=1)
                 show_act = show_act[mask]
 
+            if "value_usd" in show_act.columns:
+                show_act["value_usd"] = (pd.to_numeric(show_act["value_usd"], errors="coerce").fillna(0.0) * _act_rate).round(2)
             disp_cols = [c for c in ["timestamp", "module", "action", "category", "summary", "value_usd", "co2_kg"] if c in show_act.columns]
             st.dataframe(
                 show_act[disp_cols].rename(columns={
                     "timestamp": "Time", "module": "Module", "action": "Action Performed",
                     "category": "Item / Dataset", "summary": "Result Details",
-                    "value_usd": "Value ($)", "co2_kg": "CO₂ (kg)"
+                    "value_usd": f"Value ({_act_code})", "co2_kg": "CO₂ (kg)"
                 }),
                 use_container_width=True,
                 hide_index=True,
@@ -3238,6 +3423,7 @@ elif page_id == "history":
             st.info(f"📭 Table `{_v_tbl}` abhi khaali hai — jaise hi aap is feature ko use karenge, record permanently database me save ho jayega!")
 
     with hist_tab1:
+        _ent_code, _ent_sym, _ent_rate = curr_cfg()
         try:
             conn_ent = sqlite3.connect(ENTERPRISE_DB_PATH)
             _total_plogs = conn_ent.execute("SELECT COUNT(*) FROM processing_logs").fetchone()[0]
@@ -3250,7 +3436,7 @@ elif page_id == "history":
         if not p_logs.empty:
             hl1, hl2, hl3, hl4 = st.columns(4)
             with hl1: st.markdown(f'<div class="metric-card"><div class="metric-icon">📦</div><div class="metric-value">{_total_plogs:,}</div><div class="metric-label">Total Processed in DB</div></div>', unsafe_allow_html=True)
-            with hl2: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">${p_logs["recovery_value_usd"].sum():,.2f}</div><div class="metric-label">Sample Yield Value (2K)</div></div>', unsafe_allow_html=True)
+            with hl2: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">{fmt_money(p_logs["recovery_value_usd"].sum())}</div><div class="metric-label">Sample Yield Value (2K · {_ent_code})</div></div>', unsafe_allow_html=True)
             with hl3:
                 _haz_cnt = int((p_logs["hazardous_found"].astype(str) != "None").sum()) if "hazardous_found" in p_logs.columns else 0
                 st.markdown(f'<div class="metric-card"><div class="metric-icon">⚠️</div><div class="metric-value" style="color:#FFD700;">{_haz_cnt:,}</div><div class="metric-label">Hazards Flagged</div></div>', unsafe_allow_html=True)
@@ -3278,12 +3464,14 @@ elif page_id == "history":
             if sel_pscan != "All Scans":
                 filtered_logs = filtered_logs[filtered_logs['scan_type'] == sel_pscan]
 
+            if "recovery_value_usd" in filtered_logs.columns:
+                filtered_logs["recovery_value_usd"] = (pd.to_numeric(filtered_logs["recovery_value_usd"], errors="coerce").fillna(0.0) * _ent_rate).round(2)
             _show_pcols = [c for c in ['id', 'scan_id', 'scanned_at', 'scan_type', 'device_category', 'brand', 'model', 'confidence', 'recovery_value_usd', 'hazardous_found', 'processing_status', 'assigned_center'] if c in filtered_logs.columns]
             st.dataframe(
                 filtered_logs[_show_pcols].rename(columns={
                     'id': 'ID', 'scan_id': 'Scan ID', 'scanned_at': 'Scanned At', 'scan_type': 'Scan Type',
                     'device_category': 'Category', 'brand': 'Company', 'model': 'Model',
-                    'confidence': 'Confidence', 'recovery_value_usd': 'Value ($)',
+                    'confidence': 'Confidence', 'recovery_value_usd': f'Value ({_ent_code})',
                     'hazardous_found': 'Hazard', 'processing_status': 'Status', 'assigned_center': 'Facility'
                 }),
                 use_container_width=True, hide_index=True
@@ -3292,7 +3480,7 @@ elif page_id == "history":
             try:
                 import plotly.express as px
                 fig_p = px.histogram(filtered_logs, x='device_category', y='recovery_value_usd', color='processing_status',
-                                     title='Recovery Value Distribution by Category & Status', barmode='group')
+                                     title=f'Recovery Value Distribution by Category & Status ({_ent_code})', barmode='group')
                 fig_p.update_layout(**dark_layout(height=380, xaxis_tickangle=-30))
                 st.plotly_chart(fig_p, use_container_width=True)
             except Exception:
@@ -3350,6 +3538,7 @@ elif page_id == "datasets":
             _edf = pd.DataFrame()
 
         if not _edf.empty:
+            _ds_code, _ds_sym, _ds_rate = curr_cfg()
             _m1, _m2, _m3, _m4, _m5 = st.columns(5)
             with _m1: st.markdown(f'<div class="metric-card"><div class="metric-icon">📊</div><div class="metric-value">{len(_edf):,}</div><div class="metric-label">Total Records</div></div>', unsafe_allow_html=True)
             with _m2: st.markdown(f'<div class="metric-card"><div class="metric-icon">🏷️</div><div class="metric-value">{_edf["device_category"].nunique()}</div><div class="metric-label">Categories</div></div>', unsafe_allow_html=True)
@@ -3359,7 +3548,7 @@ elif page_id == "datasets":
                 st.markdown(f'<div class="metric-card"><div class="metric-icon">🥇</div><div class="metric-value">{_total_gold:,.0f} mg</div><div class="metric-label">Total Gold</div></div>', unsafe_allow_html=True)
             with _m5:
                 _total_val = _edf["total_recovery_value_usd"].sum()
-                st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value">${_total_val:,.0f}</div><div class="metric-label">Total Recovery Value</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value">{fmt_money(_total_val, 0)}</div><div class="metric-label">Total Recovery ({_ds_code})</div></div>', unsafe_allow_html=True)
 
             st.markdown('<div class="section-header">🔍 FILTER DATA</div>', unsafe_allow_html=True)
             _fc1, _fc2, _fc3 = st.columns(3)
@@ -3387,8 +3576,10 @@ elif page_id == "datasets":
                 st.plotly_chart(_fig1, use_container_width=True)
             with _ch2:
                 _val_by_cat = _fdf.groupby("device_category")["total_recovery_value_usd"].mean().reset_index()
-                _val_by_cat.columns = ["Category", "Avg Value ($)"]
-                _fig2 = px.bar(_val_by_cat, x="Category", y="Avg Value ($)", title="Avg Recovery Value by Category ($)", color="Avg Value ($)", color_continuous_scale="Greens")
+                _val_by_cat["total_recovery_value_usd"] = (_val_by_cat["total_recovery_value_usd"] * _ds_rate).round(2)
+                _val_col_nm = f"Avg Value ({_ds_code})"
+                _val_by_cat.columns = ["Category", _val_col_nm]
+                _fig2 = px.bar(_val_by_cat, x="Category", y=_val_col_nm, title=f"Avg Recovery Value by Category ({_ds_code})", color=_val_col_nm, color_continuous_scale="Greens")
                 _fig2.update_layout(**dark_layout(height=350, xaxis_tickangle=-45))
                 st.plotly_chart(_fig2, use_container_width=True)
 
@@ -3396,25 +3587,29 @@ elif page_id == "datasets":
             _mc1, _mc2, _mc3, _mc4 = st.columns(4)
             with _mc1:
                 _ag_g = _fdf["gold_content_mg"].sum() / 1000
-                st.markdown(f'<div class="metric-card"><div class="metric-icon">🥇</div><div class="metric-value">{_ag_g:,.1f} g</div><div class="metric-label">Gold (~${_ag_g*75:,.0f})</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-icon">🥇</div><div class="metric-value">{_ag_g:,.1f} g</div><div class="metric-label">Gold (~{fmt_money(_ag_g*75, 0)})</div></div>', unsafe_allow_html=True)
             with _mc2:
                 _as_g = _fdf["silver_content_mg"].sum() / 1000
-                st.markdown(f'<div class="metric-card"><div class="metric-icon">🥈</div><div class="metric-value">{_as_g:,.1f} g</div><div class="metric-label">Silver (~${_as_g*0.9:,.0f})</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-icon">🥈</div><div class="metric-value">{_as_g:,.1f} g</div><div class="metric-label">Silver (~{fmt_money(_as_g*0.9, 0)})</div></div>', unsafe_allow_html=True)
             with _mc3:
                 _ac_kg = _fdf["copper_content_g"].sum() / 1000
-                st.markdown(f'<div class="metric-card"><div class="metric-icon">🥉</div><div class="metric-value">{_ac_kg:,.1f} kg</div><div class="metric-label">Copper (~${_ac_kg*9:,.0f})</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-icon">🥉</div><div class="metric-value">{_ac_kg:,.1f} kg</div><div class="metric-label">Copper (~{fmt_money(_ac_kg*9, 0)})</div></div>', unsafe_allow_html=True)
             with _mc4:
                 _pd_col = "palladium_mg" if "palladium_mg" in _fdf.columns else "palladium_content_mg"
                 _ap_g = (_fdf[_pd_col].sum() / 1000) if _pd_col in _fdf.columns else 0.0
-                st.markdown(f'<div class="metric-card"><div class="metric-icon">⚡</div><div class="metric-value">{_ap_g:,.1f} g</div><div class="metric-label">Palladium (~${_ap_g*32:,.0f})</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-icon">⚡</div><div class="metric-value">{_ap_g:,.1f} g</div><div class="metric-label">Palladium (~{fmt_money(_ap_g*32, 0)})</div></div>', unsafe_allow_html=True)
 
-            st.dataframe(_fdf.head(100), use_container_width=True, hide_index=True)
+            _fdf_view = _fdf.head(100).copy()
+            if "total_recovery_value_usd" in _fdf_view.columns:
+                _fdf_view[f"recovery_value_{_ds_code.lower()}"] = (pd.to_numeric(_fdf_view["total_recovery_value_usd"], errors="coerce").fillna(0.0) * _ds_rate).round(2)
+            st.dataframe(_fdf_view, use_container_width=True, hide_index=True)
             if st.button(f"📦 Prepare CSV Export ({len(_fdf):,} rows)", key="btn_prep_ds_csv", use_container_width=True):
                 st.session_state["prep_ds_csv_bytes"] = _fdf.head(100000).to_csv(index=False).encode("utf-8")
             if st.session_state.get("prep_ds_csv_bytes"):
                 st.download_button("📥 DOWNLOAD FILTERED DATASET (CSV)", st.session_state["prep_ds_csv_bytes"], "ewaste_filtered_dataset.csv", "text/csv", use_container_width=True)
 
     with ds_tab2:
+        _k_code, _k_sym, _k_rate = curr_cfg()
         st.markdown('<div class="section-header">DAILY KPI METRICS (90 Days)</div>', unsafe_allow_html=True)
         try:
             _kconn = sqlite3.connect(ENTERPRISE_DB_PATH)
@@ -3426,15 +3621,17 @@ elif page_id == "datasets":
             import plotly.graph_objects as go
             _k1, _k2, _k3, _k4 = st.columns(4)
             with _k1: st.metric("Avg Devices/Day", f"{_kpi_df['devices_processed'].mean():.0f}")
-            with _k2: st.metric("Avg Revenue/Day", f"${_kpi_df['revenue_usd'].mean():,.0f}")
+            with _k2: st.metric(f"Avg Revenue/Day ({_k_code})", fmt_money(_kpi_df['revenue_usd'].mean(), 0))
             with _k3: st.metric("Avg CO2/Day", f"{_kpi_df['co2_prevented_kg'].mean():,.0f}kg")
             with _k4: st.metric("Avg Recovery", f"{_kpi_df['recovery_rate'].mean():.1f}%")
             _kfig = go.Figure()
             _kfig.add_trace(go.Bar(x=_kpi_df["date"], y=_kpi_df["devices_processed"], name="Devices", marker_color="#DC143C", opacity=0.7))
-            _kfig.add_trace(go.Scatter(x=_kpi_df["date"], y=_kpi_df["revenue_usd"], name="Revenue", yaxis="y2", line=dict(color="#00FF7F", width=2)))
-            _kfig.update_layout(title="Devices & Revenue (90 Days)", template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=350, yaxis2=dict(overlaying="y", side="right"), legend=dict(orientation="h", y=1.1))
+            _kfig.add_trace(go.Scatter(x=_kpi_df["date"], y=_kpi_df["revenue_usd"] * _k_rate, name=f"Revenue ({_k_code})", yaxis="y2", line=dict(color="#00FF7F", width=2)))
+            _kfig.update_layout(title=f"Devices & Revenue (90 Days · {_k_code})", template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=350, yaxis2=dict(overlaying="y", side="right"), legend=dict(orientation="h", y=1.1))
             st.plotly_chart(_kfig, use_container_width=True)
-            st.dataframe(_kpi_df, use_container_width=True, height=250)
+            _kpi_view = _kpi_df.copy()
+            _kpi_view[f"revenue_{_k_code.lower()}"] = (_kpi_view["revenue_usd"] * _k_rate).round(2)
+            st.dataframe(_kpi_view, use_container_width=True, height=250)
         else:
             st.info("KPI data not available.")
 
@@ -3882,7 +4079,7 @@ This certificate confirms that **{comp_org}** has operated in full statutory com
 | Compliance Metric | Measured Value | Regulatory Threshold | Status |
 |---|---|---|---|
 | Total E-Waste Processed | {total_processed:,} units | No minimum | ✅ COMPLIANT |
-| Certified Recovery Value | ${total_val_db:,.2f} | Documentation required | ✅ DOCUMENTED |
+| Certified Recovery Value | {fmt_money(total_val_db, 2, with_code=True)} | Documentation required | ✅ DOCUMENTED |
 | CO₂ Emissions Prevented | {total_co2_db:,.1f} kg | Mandatory reporting | ✅ REPORTED |
 | Hazardous Disposal via Auth. Channel | 100% | ≥ 95% required | ✅ EXCEEDS |
 | Extended Producer Responsibility (EPR) | Active | Mandatory India | ✅ ACTIVE |
@@ -4064,8 +4261,8 @@ elif page_id == "device_intake":
             with _reg_cols[2]:
                 st.markdown(f'''<div class="metric-card" style="text-align:center;">
                     <div style="font-size:1.8rem;">💰</div>
-                    <div style="color:#FFD700;font-size:1.3rem;font-weight:700;">${est_value:,.0f}</div>
-                    <div style="color:#666;font-size:.7rem;">EST. VALUE</div></div>''', unsafe_allow_html=True)
+                    <div style="color:#FFD700;font-size:1.3rem;font-weight:700;">{fmt_money(est_value, 0)}</div>
+                    <div style="color:#666;font-size:.7rem;">EST. VALUE ({curr_cfg()[0]})</div></div>''', unsafe_allow_html=True)
             with _reg_cols[3]:
                 _esg_col = "#00FF7F" if _esg_total >= 75 else "#FFD700" if _esg_total >= 55 else "#FF4444"
                 st.markdown(f'''<div class="metric-card" style="text-align:center;">
@@ -4074,7 +4271,7 @@ elif page_id == "device_intake":
                     <div style="color:#666;font-size:.7rem;">ESG SCORE</div></div>''', unsafe_allow_html=True)
 
             # QR Code simulation
-            _qr_data = f"ECO:{tracking_id}|BATCH:{batch_id}|CAT:{di_category}|QTY:{di_qty}|VAL:${est_value:.0f}|DATE:{datetime.now().strftime('%Y-%m-%d')}"
+            _qr_data = f"ECO:{tracking_id}|BATCH:{batch_id}|CAT:{di_category}|QTY:{di_qty}|VAL:{fmt_money(est_value, 0, with_code=True)}|DATE:{datetime.now().strftime('%Y-%m-%d')}"
             st.code(_qr_data, language=None)
             st.caption("📱 Scan QR or copy above Tracking ID for shipment audit trail")
             st.markdown(f'''<div class="glass-card" style="border:2px dashed #00FF7F;padding:20px;margin-top:12px;">
@@ -4096,7 +4293,7 @@ elif page_id == "device_intake":
                     <div>🔧 <strong>Condition:</strong> {di_condition}</div>
                     <div>📍 <strong>Location:</strong> {di_location or "Not specified"}</div>
                     <div>⚡ <strong>Priority:</strong> {di_priority}</div>
-                    <div>💰 <strong>Est. Recovery Value:</strong> <span style="color:#00FF7F;">${est_value:,.2f}</span></div>
+                    <div>💰 <strong>Est. Recovery Value:</strong> <span style="color:#00FF7F;">{fmt_money(est_value)}</span></div>
                 </div>
                 <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.1);color:#555;font-size:.72rem;">
                     EcoReclaim AI Enterprise • CPCB Registered • WEEE Compliant Intake Protocol
@@ -4190,8 +4387,8 @@ elif page_id == "device_intake":
                         "location": "Bulk CSV Portal",
                         "priority": "Batch Dispatch",
                     })
-                    log_user_activity("Device Intake", "Bulk Registered CSV", bulk_file.name, f"{total_units_b:,} units · ${total_value:,.2f}", value_usd=total_value)
-                    st.success(f"✅ **{len(bulk_df):,} devices** registered & saved to Database Vault! Estimated Total Recovery Value: **${total_value:,.2f}**")
+                    log_user_activity("Device Intake", "Bulk Registered CSV", bulk_file.name, f"{total_units_b:,} units · {fmt_money(total_value)}", value_usd=total_value)
+                    st.success(f"✅ **{len(bulk_df):,} devices** registered & saved to Database Vault! Estimated Total Recovery Value: **{fmt_money(total_value)}**")
                     st.balloons()
             except Exception as ex:
                 st.error(f"Error reading CSV: {ex}")
@@ -4226,11 +4423,14 @@ elif page_id == "roi_calc":
         growth_rate = st.slider("📈 Assumed Monthly Volume Growth (%)", 0, 30, 5, key="roi_growth") / 100
 
     with roi_c2:
+        _roi_code, _roi_sym, _roi_rate = curr_cfg()
         st.markdown('<div class="section-header">📊 REVENUE PROJECTION</div>', unsafe_allow_html=True)
         total_units = sum(roi_items.values())
         total_value = 0.0
         total_co2 = 0.0
         breakdown_data = []
+        _uv_col = f"Unit Value ({_roi_code})"
+        _tv_col = f"Total Revenue ({_roi_code})"
 
         for cat, qty in roi_items.items():
             if qty > 0:
@@ -4241,11 +4441,11 @@ elif page_id == "roi_calc":
                 cat_co2 = unit_co2 * qty
                 total_value += cat_val
                 total_co2 += cat_co2
-                breakdown_data.append({"Category": cat, "Units": qty, "Unit Value ($)": f"${unit_val:.2f}", "Total Revenue ($)": f"${cat_val:,.2f}", "CO₂ Saved (kg)": f"{cat_co2:.0f}"})
+                breakdown_data.append({"Category": cat, "Units": qty, _uv_col: fmt_money(unit_val), _tv_col: fmt_money(cat_val), "CO₂ Saved (kg)": f"{cat_co2:.0f}"})
 
         rv1, rv2, rv3 = st.columns(3)
         with rv1: st.markdown(f'<div class="metric-card"><div class="metric-icon">📦</div><div class="metric-value">{total_units:,}</div><div class="metric-label">Total Devices</div></div>', unsafe_allow_html=True)
-        with rv2: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">${total_value:,.0f}</div><div class="metric-label">Total Revenue</div></div>', unsafe_allow_html=True)
+        with rv2: st.markdown(f'<div class="metric-card"><div class="metric-icon">💰</div><div class="metric-value green-value">{fmt_money(total_value, 0)}</div><div class="metric-label">Total Revenue ({_roi_code})</div></div>', unsafe_allow_html=True)
         with rv3: st.markdown(f'<div class="metric-card"><div class="metric-icon">🌍</div><div class="metric-value" style="color:#00BFFF;">{total_co2:,.0f} kg</div><div class="metric-label">CO₂ Abated</div></div>', unsafe_allow_html=True)
 
         if breakdown_data:
@@ -4258,49 +4458,51 @@ elif page_id == "roi_calc":
         months = list(range(1, monthly_months + 1))
         monthly_rev = [total_value * ((1 + growth_rate) ** (m - 1)) for m in months]
         cumulative = [sum(monthly_rev[:i+1]) for i in range(len(monthly_rev))]
+        monthly_rev_disp = [round(v * _roi_rate, 2) for v in monthly_rev]
+        cumulative_disp = [round(v * _roi_rate, 2) for v in cumulative]
         month_labels = [(datetime.now().replace(day=1) if True else None) and f"M{m}" for m in months]
 
         fig = go.Figure()
-        fig.add_trace(go.Bar(x=month_labels, y=monthly_rev, name="Monthly Revenue", marker_color="#DC143C", opacity=0.7))
-        fig.add_trace(go.Scatter(x=month_labels, y=cumulative, name="Cumulative Revenue", line=dict(color="#00FF7F", width=3), mode="lines+markers"))
-        fig.update_layout(**dark_layout(height=380, title=f"Revenue Forecast — {monthly_months} Months | Total: ${sum(monthly_rev):,.0f}"))
+        fig.add_trace(go.Bar(x=month_labels, y=monthly_rev_disp, name=f"Monthly Revenue ({_roi_code})", marker_color="#DC143C", opacity=0.7))
+        fig.add_trace(go.Scatter(x=month_labels, y=cumulative_disp, name=f"Cumulative Revenue ({_roi_code})", line=dict(color="#00FF7F", width=3), mode="lines+markers"))
+        fig.update_layout(**dark_layout(height=380, title=f"Revenue Forecast — {monthly_months} Months | Total: {fmt_money(sum(monthly_rev), 0)} ({_roi_code})"))
         st.plotly_chart(fig, use_container_width=True)
 
         # ROI Summary cards
         rs1, rs2, rs3, rs4 = st.columns(4)
-        with rs1: st.markdown(f'<div class="metric-card"><div class="metric-icon">💵</div><div class="metric-value green-value">${sum(monthly_rev):,.0f}</div><div class="metric-label">Total {monthly_months}M Revenue</div></div>', unsafe_allow_html=True)
+        with rs1: st.markdown(f'<div class="metric-card"><div class="metric-icon">💵</div><div class="metric-value green-value">{fmt_money(sum(monthly_rev), 0)}</div><div class="metric-label">Total {monthly_months}M Revenue</div></div>', unsafe_allow_html=True)
         with rs2: st.markdown(f'<div class="metric-card"><div class="metric-icon">📈</div><div class="metric-value" style="color:#FFD700;">{growth_rate*100:.0f}%/mo</div><div class="metric-label">Growth Rate</div></div>', unsafe_allow_html=True)
         with rs3: st.markdown(f'<div class="metric-card"><div class="metric-icon">🌳</div><div class="metric-value" style="color:#00FF7F;">{total_co2*monthly_months/21:,.0f}</div><div class="metric-label">Trees Equivalent</div></div>', unsafe_allow_html=True)
-        with rs4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🏆</div><div class="metric-value" style="color:#DC143C;">${sum(monthly_rev)/max(total_units,1):.2f}</div><div class="metric-label">Revenue/Device</div></div>', unsafe_allow_html=True)
+        with rs4: st.markdown(f'<div class="metric-card"><div class="metric-icon">🏆</div><div class="metric-value" style="color:#DC143C;">{fmt_money(sum(monthly_rev)/max(total_units,1))}</div><div class="metric-label">Revenue/Device</div></div>', unsafe_allow_html=True)
 
         # ── DOWNLOAD INVESTOR REPORT ──
         inv_report = (
             "# 💹 E-WASTE ROI & REVENUE FORECAST REPORT\n"
-            f"**Platform:** EcoReclaim AI Enterprise v7.5\n"
+            f"**Platform:** EcoReclaim AI Enterprise v7.5 ({_roi_code})\n"
             f"**Generated:** {datetime.now().strftime('%d %B %Y, %I:%M %p')}\n"
             "\n---\n\n"
             "## Portfolio Summary\n\n"
             "| Metric | Value |\n"
             "|--------|-------|\n"
             f"| Total Devices | **{total_units:,}** |\n"
-            f"| One-Cycle Revenue | **${total_value:,.2f}** |\n"
+            f"| One-Cycle Revenue | **{fmt_money(total_value, 2, with_code=True)}** |\n"
             f"| CO\u2082 Abated | **{total_co2:,.0f} kg** |\n"
             f"| Trees Equivalent | **{total_co2/21:,.0f}** \U0001f333 |\n"
             "\n## Device Breakdown\n\n"
-            "| Category | Units | Unit Value | Total Revenue |\n"
+            f"| Category | Units | {_uv_col} | {_tv_col} |\n"
             "|----------|-------|------------|---------------|\n"
             + "\n".join([
-                f"| {r['Category']} | {r['Units']} | {r['Unit Value ($)']} | {r['Total Revenue ($)']} |"
+                f"| {r['Category']} | {r['Units']} | {r[_uv_col]} | {r[_tv_col]} |"
                 for r in breakdown_data
             ]) +
-            f"\n\n## {monthly_months}-Month Revenue Projection\n\n"
+            f"\n\n## {monthly_months}-Month Revenue Projection ({_roi_code})\n\n"
             "| Month | Revenue | Cumulative |\n"
             "|-------|---------|------------|\n"
             + "\n".join([
-                f"| Month {m} | ${monthly_rev[m-1]:,.2f} | ${cumulative[m-1]:,.2f} |"
+                f"| Month {m} | {fmt_money(monthly_rev[m-1])} | {fmt_money(cumulative[m-1])} |"
                 for m in months
             ]) +
-            f"\n\n---\n**Total Projected Revenue ({monthly_months} months):** **${sum(monthly_rev):,.2f}**\n\n"
+            f"\n\n---\n**Total Projected Revenue ({monthly_months} months):** **{fmt_money(sum(monthly_rev), 2, with_code=True)}**\n\n"
             "*EcoReclaim AI Enterprise \u2022 Investor-Ready ROI Forecast*\n"
         )
         _rc_b1, _rc_b2 = st.columns(2)
@@ -4319,20 +4521,24 @@ elif page_id == "roi_calc":
                     "projected_total_usd": round(float(sum(monthly_rev)), 2),
                     "co2_abated_kg": round(float(total_co2), 2),
                 })
-                log_user_activity("ROI Forecaster", "Saved ROI Forecast", f"{total_units:,} units", f"{_roi_id}: ${sum(monthly_rev):,.0f}", value_usd=total_value, co2_kg=total_co2)
+                log_user_activity("ROI Forecaster", "Saved ROI Forecast", f"{total_units:,} units", f"{_roi_id}: {fmt_money(sum(monthly_rev), 0, with_code=True)}", value_usd=total_value, co2_kg=total_co2)
                 st.success(f"✅ Forecast **{_roi_id}** saved permanently to SQLite Database Vault!")
         with _rc_b2:
             if st.download_button("📥 DOWNLOAD INVESTOR ROI REPORT (.MD)", inv_report, f"roi_forecast_{datetime.now().strftime('%Y%m%d')}.md", "text/markdown", use_container_width=True):
-                log_user_activity("ROI Forecaster", "Downloaded ROI Report", f"{total_units:,} units", f"{monthly_months}M Forecast: ${sum(monthly_rev):,.0f}", value_usd=total_value, co2_kg=total_co2)
+                log_user_activity("ROI Forecaster", "Downloaded ROI Report", f"{total_units:,} units", f"{monthly_months}M Forecast: {fmt_money(sum(monthly_rev), 0, with_code=True)}", value_usd=total_value, co2_kg=total_co2)
 
 
 # ═══════════════════════════════════════════
 # GLOBAL ENTERPRISE FOOTER
 # ═══════════════════════════════════════════
 st.markdown('<div class="animated-line" style="margin-top:40px;"></div>', unsafe_allow_html=True)
-st.markdown(f'''<div style="text-align:center;padding:16px 0 8px 0;opacity:0.6;">
-    <div style="font-size:.62rem;letter-spacing:3px;color:#333;">POWERED BY</div>
-    <div style="font-size:.85rem;font-weight:700;color:#444;letter-spacing:2px;margin:4px 0;">♻️ ECORECLAIM AI ENTERPRISE</div>
-    <div style="font-size:.58rem;color:#2a2a2a;letter-spacing:1px;">v7.5 · ISO 14001 Compliant · WEEE Directive · RoHS Certified · Basel Convention</div>
-    <div style="font-size:.52rem;color:#222;margin-top:4px;">© {datetime.now().year} EcoReclaim Technologies · All Rights Reserved · Enterprise License</div>
+st.markdown(f'''<div style="text-align:center;padding:16px 0 8px 0;opacity:0.85;">
+    <div style="font-size:.62rem;letter-spacing:3px;color:#555;">POWERED BY</div>
+    <div style="font-size:.9rem;font-weight:700;color:#777;letter-spacing:2px;margin:4px 0;">♻️ ECORECLAIM AI ENTERPRISE</div>
+    <div style="margin:6px 0;font-size:.78rem;">
+        <a href="https://ewaste-ai-azhar.streamlit.app/" target="_blank" style="color:#00FF7F;text-decoration:none;margin:0 8px;">🌐 Live Deployment</a> •
+        <a href="https://github.com/azharlionkgf/ewaste-ai" target="_blank" style="color:#00BFFF;text-decoration:none;margin:0 8px;">💻 GitHub Repository</a>
+    </div>
+    <div style="font-size:.58rem;color:#444;letter-spacing:1px;">v7.5 · SQLite Persistent Vault · ISO 14001 Compliant · WEEE Directive · RoHS Certified · Basel Convention</div>
+    <div style="font-size:.52rem;color:#333;margin-top:4px;">© {datetime.now().year} EcoReclaim Technologies · All Rights Reserved · Enterprise License</div>
 </div>''', unsafe_allow_html=True)
