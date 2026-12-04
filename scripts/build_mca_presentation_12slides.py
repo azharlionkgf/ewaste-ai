@@ -1,14 +1,15 @@
 """
 Build a polished 12-Slide MCA III Semester Project Progress Presentation (.pptx)
-strictly aligned with the SECAB Institute of Engineering & Technology, Vijayapur Notice.
+strictly aligned with BOTH:
+1. SECAB Institute of Engineering & Technology, Vijayapur Project Progress Notice
+2. The ACTUAL present live EcoReclaim AI application (13 modules, NO unused 3D/YOLO claims)
+3. The published Research Paper (EcoReclaim_AI_Research_Paper_02Dec2026.pdf)
 
 Student : Azhar Fareed Mulla (USN: 2SA25MC002)
 Guide   : Dr. Nisha S. Amin (Project Guide, Coordinator & HOD, Dept. of MCA)
-Project : EcoReclaim AI — Intelligent E-Waste Classification, Multi-Modal Generative AI & Recovery Recommendation
 """
 
 import os
-import shutil
 from PIL import Image
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -60,8 +61,7 @@ TOTAL_SLIDES = 12
 
 
 def _set_bg(slide, color=C_BG):
-    bg = slide.background
-    fill = bg.fill
+    fill = slide.background.fill
     fill.solid()
     fill.fore_color.rgb = color
 
@@ -124,11 +124,9 @@ def _add_picture_fit(slide, img_path, box_x, box_y, box_w, box_h, frame_bg=C_WHI
 
 def _add_chrome(slide, slide_num, title, subtitle):
     _set_bg(slide, C_BG)
-    # Top tricolor/institutional bar
     _rect(slide, 0.0, 0.0, 6.666, 0.065, fill_rgb=C_EMERALD)
     _rect(slide, 6.666, 0.0, 6.667, 0.065, fill_rgb=C_MAROON)
 
-    # Number pill
     pill = _rect(slide, 0.45, 0.16, 0.56, 0.52, fill_rgb=C_NAVY, rounded=True)
     tfp = pill.text_frame
     tfp.vertical_anchor = MSO_ANCHOR.MIDDLE
@@ -141,11 +139,9 @@ def _add_chrome(slide, slide_num, title, subtitle):
     r.font.bold = True
     r.font.color.rgb = C_WHITE
 
-    # Slide title & notice subtitle
     _textbox(slide, 1.12, 0.12, 8.85, 0.36, title, font_size=21, bold=True, color=C_NAVY)
     _textbox(slide, 1.12, 0.47, 8.85, 0.28, subtitle, font_size=11, bold=True, color=C_EMERALD)
 
-    # Right college tag
     _textbox(
         slide, 9.95, 0.15, 2.93, 0.50,
         "SECAB SIET, Vijayapur\nDept. of MCA (III Semester)",
@@ -210,7 +206,6 @@ def build_deck(out_paths):
     s1 = prs.slides.add_slide(blank)
     _add_chrome(s1, 1, "Project Title & Introduction", "Project Progress Presentation  |  MCA III Semester (Notice Component #1)")
 
-    # Institutional Banner Card
     _rect(s1, 0.45, 0.94, 7.50, 0.88, fill_rgb=C_SOFT_SLATE, line_rgb=C_BORDER, line_pt=1.0, rounded=True)
     _rect(s1, 0.45, 0.94, 0.12, 0.88, fill_rgb=C_MAROON)
     _textbox(
@@ -220,23 +215,20 @@ def build_deck(out_paths):
         font_size=11.2, bold=True, color=C_MAROON, valign=MSO_ANCHOR.MIDDLE
     )
 
-    # Full Project Title
     _textbox(
         s1, 0.45, 1.94, 7.50, 1.24,
-        "EcoReclaim AI: Intelligent E-Waste Classification, Multi-Modal Generative AI & Recovery Recommendation Using Data Science",
+        "EcoReclaim AI: Multi-Modal Electronic Waste Classification, Sub-Second Auto-ML Valuation & Recovery Platform",
         font_size=21, bold=True, color=C_NAVY, valign=MSO_ANCHOR.MIDDLE
     )
 
-    # Concise Project Introduction Card
     _rect(s1, 0.45, 3.26, 7.50, 2.02, fill_rgb=C_EMERALD_LT, line_rgb=C_EMERALD, line_pt=1.2, rounded=True)
     _textbox(s1, 0.62, 3.33, 7.15, 0.30, "PROJECT INTRODUCTION", font_size=12, bold=True, color=C_EMERALD)
     _add_bullets(s1, 0.60, 3.65, 7.20, 1.56, [
-        ("Unified AI Platform:", "Converts e-waste photos, teardown videos & heterogeneous spreadsheets into actionable recovery schedules."),
-        ("Multi-Model Intelligence:", "Combines 6 benchmark classifiers (RF, XGBoost, LightGBM, CatBoost, DNN, Stacking) & 8 live Auto-ML models."),
-        ("End-to-End Operations:", "Delivers 9-metal kilogram (kg) valuation, 2-way voice Astra-GPT Pro, 3D PCB Twin & CPCB/WEEE compliance."),
+        ("Unified 13-Module App:", "Automates e-waste classification from device photos, teardown videos & mixed facility datasets."),
+        ("Dual ML & Vision Core:", "Integrates 6 flagship benchmark ensembles & 8 live Auto-ML models + OpenCV & Gemini Vision."),
+        ("Actionable Recovery UX:", "Outputs 9-metal kg valuation (14 currencies), Astra-GPT Pro 2-way voice, Database Console & CPCB reports."),
     ], font_size=11.5, space_after=5)
 
-    # Presenter & Guide Cards
     _rect(s1, 0.45, 5.40, 3.66, 1.40, fill_rgb=C_WHITE, line_rgb=C_BORDER, line_pt=1.0, rounded=True)
     _rect(s1, 0.45, 5.40, 3.66, 0.32, fill_rgb=C_NAVY)
     _textbox(s1, 0.55, 5.41, 3.45, 0.30, "PRESENTED BY", font_size=10, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
@@ -255,7 +247,6 @@ def build_deck(out_paths):
         font_size=11.2, bold=True, color=C_NAVY, valign=MSO_ANCHOR.MIDDLE
     )
 
-    # Right Hero Artwork
     _add_picture_fit(s1, IMAGES["hero"], 8.15, 0.94, 4.73, 5.18, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.10)
     _rect(s1, 8.15, 6.22, 4.73, 0.58, fill_rgb=C_NAVY, rounded=True)
     _textbox(
@@ -271,14 +262,14 @@ def build_deck(out_paths):
     _add_picture_fit(s2, IMAGES["problem"], 0.45, 0.95, 6.35, 5.82, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.10)
 
     problems = [
-        ("1. Unsystematic & Slow Manual Triage", C_RED,
-         "Over 77.7% (48.2 Mt) of global e-waste bypasses formal recycling. Yard staff sort PCBs, batteries, and CRTs manually without data-driven triage."),
+        ("1. Unsorted Crates & Informal Triage", C_RED,
+         "Over 77.7% (48.2 Mt) of global e-waste bypasses formal recycling. Yard staff sort mixed PCBs and batteries manually without standard triage."),
         ("2. Precious Metal Economic Loss (18–30%)", C_GOLD,
-         "Manual sorting misjudges true element yields of Gold (Au), Palladium (Pd), Silver (Ag), Copper (Cu), Cobalt (Co) & Lithium (Li)."),
-        ("3. Severe Toxic & Safety Hazards", C_MAROON,
-         "Informal burning and acid baths leach Lead (Pb), Mercury (Hg), Cadmium (Cd) & BFRs into groundwater without automated PPE warnings."),
-        ("4. Data Fragmentation & Language Gap", C_BLUE,
-         "Facilities receive messy CSV/XLSX/JSON/ZIP files and hardware photos with no SQLite audit trail or regional-language voice guidance."),
+         "Coarse sorting fails to quantify extractable kg of Gold (Au), Silver (Ag), Copper (Cu), Palladium (Pd), Cobalt (Co) & Lithium (Li)."),
+        ("3. Severe Toxic Exposure Hazards", C_MAROON,
+         "Open burning and crude acid baths leach Lead (Pb), Mercury (Hg), Cadmium (Cd) & BFRs into soil/water without PPE stop-work alerts."),
+        ("4. Data, Currency & Language Barriers", C_BLUE,
+         "Handlers receive messy CSV/XLSX/JSON/ZIP files & photos with zero unified Auto-ML, regional ₹ INR conversion, or SQLite auditability."),
     ]
     y_cur = 0.95
     for p_title, p_col, p_desc in problems:
@@ -288,30 +279,30 @@ def build_deck(out_paths):
         _textbox(s2, 7.22, y_cur + 0.44, 5.55, 0.82, p_desc, font_size=11.5, bold=False, color=C_NAVY)
         y_cur += 1.49
 
-    # ── SLIDE 3: OBJECTIVES ───────────────────────────────────────────────────
+    # ── SLIDE 3: OBJECTIVES (ALIGNED WITH RESEARCH PAPER §1.3 & PRESENT APP) ──
     s3 = prs.slides.add_slide(blank)
-    _add_chrome(s3, 3, "Objectives", "Notice Component #3  |  SMART Research & Engineering Goals")
+    _add_chrome(s3, 3, "Objectives", "Notice Component #3  |  Aligned with Present App Architecture & Research Paper (§1.3)")
 
     _rect(s3, 0.45, 0.94, 12.43, 0.52, fill_rgb=C_BLUE_LT, line_rgb=C_BLUE, line_pt=1.0, rounded=True)
     _textbox(
         s3, 0.60, 0.98, 12.13, 0.44,
-        "Primary Objective: Convert raw e-waste images, videos, and heterogeneous datasets into verified yield valuation, hazard audits & circular dispatch.",
+        "Core Research Goal: Bridge e-waste ML classification with an immediately deployable, auditable & multilingual web platform.",
         font_size=12, bold=True, color=C_BLUE, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
     )
 
     objs = [
-        ("01", "Dual Vision & Ensemble Classification", C_EMERALD,
-         "Benchmark 6 pre-trained classifiers (RF, Stacking, XGBoost, LightGBM, CatBoost, DNN) alongside OpenCV & Gemini Vision across 15 categories."),
-        ("02", "Sub-Second Universal Auto-ML", C_BLUE,
-         "Ingest CSV, Excel, JSON, SQLite, Parquet, XML & ZIP; standardize schemas and rank 8 selectable Auto-ML models (<1.2s Express training)."),
-        ("03", "Element-Wise Green Yield (kg & INR)", C_EMERALD,
-         "Report raw dataset preview first, pipeline metrics second, and 9 recoverable metals in kilograms (kg) & 14 currencies with daily ₹ INR rates."),
-        ("04", "Astra-GPT Pro Voice & 3D PCB Twin", C_GOLD,
-         "Deploy 2-way multilingual voice STT/TTS + 7 live SQLite tools alongside an interactive Three.js WebGL 3D PCB Digital Twin."),
-        ("05", "Enterprise SQLite & CPCB Ledger", C_MAROON,
-         "Persist every scan, intake, pickup, ROI forecast & SHA-256 certificate across 23 relational SQLite tables aligned with CPCB/WEEE/RoHS."),
-        ("06", "Full 12-Language UI Accessibility", C_PURPLE,
-         "Provide seamless runtime localization in Hindi, Urdu, Arabic (RTL), and 9 global languages with zero English-only backend lock-in."),
+        ("01", "Sub-Second Auto-ML & 6 Benchmarks", C_EMERALD,
+         "Normalize heterogeneous CSV, Excel, JSON, SQLite, XML & ZIP files into canonical bundles; compare 8 Express Auto-ML models alongside 6 benchmark ensembles across 15 categories."),
+        ("02", "Photo/Video CV & 130-Board Assay", C_BLUE,
+         "Integrate OpenCV video keyframe extraction and Gemini vision-language assay cross-referenced against 130 motherboard specs, 1,500 PCB parts & 22 spot-priced metals."),
+        ("03", "Ordered Green Metal Valuation (kg)", C_EMERALD,
+         "Present raw dataset schemas first, model metrics second, and green (#00FF7F) element-by-element kg schedules (9 metals) converted cleanly across 14 currencies (₹ INR)."),
+        ("04", "Astra-GPT Pro 2-Way Voice Copilot", C_GOLD,
+         "Provide multilingual bidirectional voice (st.audio_input STT + Gemini 3.8 Flash 24kHz TTS + Browser TTS) backed by 7 live SQLite query & ROI tools."),
+        ("05", "23-Table SQLite Vault & DB Console", C_MAROON,
+         "Persist scans, ML runs, device intakes, pickups, ROI forecasts & CPCB/WEEE/RoHS compliance certificates across 50,000–1,00,000 rows in a dedicated Database Explorer."),
+        ("06", "Full 12-Language Runtime UI", C_PURPLE,
+         "Deliver instant interface localization (1,197 curated phrases) in Hindi, Urdu, Arabic (RTL) and 9 other global languages for shop-floor technicians & auditors."),
     ]
     for idx, (num, title, col, desc) in enumerate(objs):
         col_i = idx % 3
@@ -321,63 +312,60 @@ def build_deck(out_paths):
         cw, ch = 3.98, 2.44
         _rect(s3, cx, cy, cw, ch, fill_rgb=C_WHITE, line_rgb=C_BORDER, line_pt=1.0, rounded=True)
         _rect(s3, cx, cy, cw, 0.44, fill_rgb=col)
-        _textbox(s3, cx + 0.14, cy + 0.04, cw - 0.28, 0.36, f"{num}  ·  {title}", font_size=12, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
-        _textbox(s3, cx + 0.16, cy + 0.56, cw - 0.32, ch - 0.70, desc, font_size=12, bold=False, color=C_NAVY, valign=MSO_ANCHOR.MIDDLE)
+        _textbox(s3, cx + 0.14, cy + 0.04, cw - 0.28, 0.36, f"{num}  ·  {title}", font_size=11.6, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
+        _textbox(s3, cx + 0.16, cy + 0.54, cw - 0.32, ch - 0.66, desc, font_size=11.4, bold=False, color=C_NAVY, valign=MSO_ANCHOR.MIDDLE)
 
     # ── SLIDE 4: EXISTING SYSTEM vs PROPOSED SYSTEM ───────────────────────────
     s4 = prs.slides.add_slide(blank)
     _add_chrome(s4, 4, "Existing System vs. Proposed System", "Notice Components #4 & #5  |  Comparative Advantage of EcoReclaim AI")
 
-    # Left: Existing System
     _rect(s4, 0.45, 0.96, 6.08, 4.74, fill_rgb=C_ROSE_LT, line_rgb=C_RED, line_pt=1.3, rounded=True)
     _rect(s4, 0.45, 0.96, 6.08, 0.52, fill_rgb=C_RED)
     _textbox(s4, 0.62, 1.00, 5.74, 0.44, "EXISTING SYSTEM  (Manual & Legacy Limitations)", font_size=14, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
     _add_bullets(s4, 0.65, 1.62, 5.68, 3.94, [
-        ("Manual Visual Triage:", "Subjective operator inspection leads to slow throughput and high misclassification across shifts."),
-        ("Static Rule Lookups:", "Fixed disposal heuristics (e.g., all batteries treated identically) ignore component-level alloys."),
-        ("Single-Format Pipeline:", "Academic scripts accept only clean static CSVs; fail on XLSX, JSON, SQLite, XML, or ZIP batches."),
-        ("Opaque Prediction Output:", "Emits only a label without kilogram metal yield breakdown, currency revenue, or ROI timeline."),
-        ("Zero Multimodal / Voice UX:", "No 2-way voice assistant, 3D board visualization, or non-English regional worker support."),
-        ("No Persistent Vault:", "Analysis results vanish after session exit with no SHA-256 certificate or CPCB compliance link."),
+        ("Manual Visual Triage:", "Subjective operator inspection leads to slow throughput and inconsistent hazard decisions."),
+        ("Single Clean CSV Only:", "Existing academic scripts break on XLSX, JSON, XML, SQLite, transposed tables, or ZIPs."),
+        ("Flat Category String:", "Emits only a coarse label without kilogram metal breakdowns, INR revenue, or ROI curve."),
+        ("No Hardware Cross-Check:", "Blind to exact gold/copper pin densities across specific desktop/server motherboard models."),
+        ("English-Only Static UI:", "No non-English localization, RTL support, or hands-free voice guidance on shop floors."),
+        ("Zero Persistent Ledger:", "Results disappear on tab close without SQLite history, complaint tickets, or CPCB audit."),
     ], font_size=11.8, space_after=8, text_color=C_NAVY)
 
-    # Right: Proposed System
     _rect(s4, 6.80, 0.96, 6.08, 4.74, fill_rgb=C_EMERALD_LT, line_rgb=C_EMERALD, line_pt=1.3, rounded=True)
     _rect(s4, 6.80, 0.96, 6.08, 0.52, fill_rgb=C_EMERALD)
     _textbox(s4, 6.97, 1.00, 5.74, 0.44, "PROPOSED SYSTEM  (EcoReclaim AI Enterprise)", font_size=14, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
     _add_bullets(s4, 7.00, 1.62, 5.68, 3.94, [
-        ("Dual Vision + 130-Board Match:", "OpenCV + ResNet50V2/YOLOv8 + Gemini Vision cross-matched with 1,500 PCB parts & 130 boards."),
-        ("6 Ensembles + 8 Auto-ML:", "Benchmark ensembles (99.95–100%) plus Express Auto-ML (HistGradientBoosting 90.60% in 1.16s)."),
-        ("Universal Format Normalizer:", "Auto-transposes and cleans CSV, XLSX, JSON, Parquet, SQLite, XML, ZIP & teardown videos."),
-        ("Green 9-Metal Schedule:", "Strictly displays Raw Preview -> Pipeline Result -> Green #00FF7F kg yield in 14 currencies."),
-        ("Astra-GPT Pro Voice & 3D:", "2-way voice STT/TTS in any language + 7 live SQLite tools + Three.js WebGL 3D PCB Twin."),
-        ("23-Table SQLite & CPCB:", "Permanent CRUD vault (31.28 MB), Explorer Console, 26 recycling hubs & SHA-256 certificates."),
+        ("Photo/Video + 130 Boards:", "OpenCV keyframe extraction & Gemini Vision matched against 130 boards & 1,500 PCB parts."),
+        ("Universal Stage-1 Prep:", "Auto-transposes & normalizes CSV, XLSX, JSON, Parquet, SQLite, XML, and ZIP in <1s."),
+        ("Ordered Green Yield (kg):", "Raw Preview -> 8-Model Leaderboard -> Green #00FF7F 9-Metal kg Revenue (14 currencies)."),
+        ("6 Benchmark Ensembles:", "Random Forest, Stacking, LightGBM, CatBoost, DNN & XGBoost plus Express Auto-ML."),
+        ("Astra-GPT Pro Voice & i18n:", "2-way voice (STT/TTS) + 7 live SQLite query tools + 12-language runtime UI (incl. RTL)."),
+        ("23-Table SQLite & CPCB:", "Dedicated Database Console, ROI Forecaster, 26 pickup hubs, SHA-256 certs & complaints."),
     ], font_size=11.8, space_after=8, text_color=C_NAVY)
 
-    # Bottom KPI bar
     _rect(s4, 0.45, 5.84, 12.43, 0.94, fill_rgb=C_NAVY, rounded=True)
     kpis = [
-        ("1.16s Latency", "End-to-End Auto-ML"),
+        ("1.16s Latency", "End-to-End Auto-ML (HistGB 90.6%)"),
         ("9 Metals in kg", "Au, Ag, Cu, Pd, Co, Sn, Ni, Al, Li"),
-        ("12 Languages + RTL", "Voice + Full App Runtime UI"),
-        ("23 SQLite Tables", "SHA-256 Compliance & Explorer"),
+        ("12 Languages + Voice", "Runtime i18n + 2-Way Astra-GPT Pro"),
+        ("23 SQLite Tables", "50K–1L Rows · Live Explorer Console"),
     ]
     for i, (k_val, k_sub) in enumerate(kpis):
         kx = 0.65 + i * 3.05
-        _textbox(s4, kx, 5.91, 2.85, 0.36, k_val, font_size=14, bold=True, color=C_MINT, align=PP_ALIGN.CENTER)
-        _textbox(s4, kx, 6.29, 2.85, 0.38, k_sub, font_size=10, bold=False, color=C_WHITE, align=PP_ALIGN.CENTER)
+        _textbox(s4, kx, 5.91, 2.85, 0.36, k_val, font_size=13.5, bold=True, color=C_MINT, align=PP_ALIGN.CENTER)
+        _textbox(s4, kx, 6.29, 2.85, 0.38, k_sub, font_size=9.8, bold=False, color=C_WHITE, align=PP_ALIGN.CENTER)
 
     # ── SLIDE 5: BLOCK DIAGRAM / SYSTEM ARCHITECTURE (MANDATORY) ──────────────
     s5 = prs.slides.add_slide(blank)
-    _add_chrome(s5, 5, "Block Diagram & System Architecture  (Mandatory)", "Notice Component #6  |  Modular Layered Pipeline & Data-Flow Architecture")
+    _add_chrome(s5, 5, "Block Diagram & System Architecture  (Mandatory)", "Notice Component #6  |  Modular Layered Pipeline of the Live EcoReclaim AI App")
 
     _add_picture_fit(s5, IMAGES["arch"], 0.45, 0.92, 12.43, 4.92, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.06)
 
     callouts = [
-        ("Layer 1: Multimodal Capture", C_BLUE, "Ingests images, video, 2-way voice mic & mixed files in 12 languages."),
-        ("Layer 2: Prep & Dual AI", C_EMERALD, "Standardizes schemas, removes noise & runs 6 Ensembles / 8 Auto-ML."),
-        ("Layer 3: Copilot & Assay", C_GOLD, "Executes 7 live SQLite tools, 3D PCB Twin & 9-metal kg valuation."),
-        ("Layer 4: Vault & CPCB", C_PURPLE, "Persists 23 SQLite tables, 26 pickup hubs & SHA-256 certificates."),
+        ("Layer 1: Input & 12-Lang UI", C_BLUE, "Photo/video, 2-way voice mic & mixed files across 13 pages in 12 languages."),
+        ("Layer 2: Prep & Dual AI", C_EMERALD, "Canonical CSV/ZIP cleaning, 6 Ensembles, 8 Auto-ML & 130-board assay."),
+        ("Layer 3: Copilot & Yield", C_GOLD, "Astra-GPT Pro (7 live tools), 9-metal kg valuation, ROI & 14-toxin PPE."),
+        ("Layer 4: Vault & Compliance", C_PURPLE, "23-table SQLite explorer, 26 pickup hubs & CPCB/WEEE SHA-256 reports."),
     ]
     for i, (ct, cc, cd) in enumerate(callouts):
         cx = 0.45 + i * 3.16
@@ -403,32 +391,32 @@ def build_deck(out_paths):
 
     # ── SLIDE 7: TECHNOLOGIES AND TOOLS USED ──────────────────────────────────
     s7 = prs.slides.add_slide(blank)
-    _add_chrome(s7, 7, "Technologies & Tools Used", "Notice Component #8  |  Full-Stack AI, Voice, 3D WebGL, Database & QA Stack")
+    _add_chrome(s7, 7, "Technologies & Tools Used", "Notice Component #8  |  Verified Present Production Stack Across 13 App Modules")
 
     tech_cards = [
         ("1. Machine Learning & Computer Vision", C_EMERALD, C_EMERALD_LT, [
-            ("Core Language:", "Python 3.12 · NumPy · Pandas · SciPy"),
-            ("Deep Vision:", "TensorFlow / Keras (ResNet50V2) · Ultralytics YOLOv8 · OpenCV"),
-            ("Tabular Ensembles:", "Scikit-Learn · XGBoost · LightGBM · CatBoost · MLP DNN"),
-            ("Feature Pipeline:", "Leak-free Train/Val/Test split, IQR capping, StandardScaler"),
+            ("Core Stack:", "Python 3.13 / 3.12 · NumPy · Pandas · SciPy · Joblib"),
+            ("Vision & Image:", "OpenCV (opencv-python-headless) Keyframes · Pillow (PIL)"),
+            ("ML Ensembles:", "Scikit-Learn · XGBoost · LightGBM · CatBoost · MLP DNN"),
+            ("Auto-ML Engine:", "HistGradientBoosting, Extra Trees, SVM, Logistic/Ridge, KNN"),
         ]),
-        ("2. Generative AI & Bidirectional Voice", C_GOLD, C_GOLD_LT, [
-            ("SDK & Models:", "Google GenAI SDK · Gemini Flash Vision & Audio STT"),
-            ("Speech Synthesis:", "Gemini 3.8 Flash TTS (24kHz mono 16-bit RIFF WAV)"),
-            ("Agentic Tools:", "7 Live SQLite Query & ROI Calculator Function Tools"),
-            ("Offline Continuity:", "Web Speech API (window.speechSynthesis) + Offline Fallback"),
+        ("2. Generative AI & 2-Way Voice", C_GOLD, C_GOLD_LT, [
+            ("Gemini SDK:", "google-genai SDK · Gemini Flash Vision & Audio STT"),
+            ("Voice Output:", "Gemini 3.8 Flash TTS (24kHz mono 16-bit RIFF WAV)"),
+            ("Agentic Tools:", "7 Live SQLite Query, Hardware & ROI Function Tools"),
+            ("Offline Fallback:", "Browser Web Speech API (window.speechSynthesis) + Rules"),
         ]),
-        ("3. Frontend, 3D Visualization & i18n", C_BLUE, C_BLUE_LT, [
-            ("Web Framework:", "Streamlit v1.64 Enterprise Portal (13 Interactive Modules)"),
-            ("3D Digital Twin:", "Three.js WebGL Interactive PCB Hologram Component Inspector"),
-            ("Analytics Plots:", "Plotly Interactive Charts · Matplotlib (300 DPI) · Seaborn"),
-            ("Localization:", "Thread-safe Runtime Wrapper (1,192 terms · 12 Langs · RTL)"),
+        ("3. Web Interface, Analytics & 12-Lang i18n", C_BLUE, C_BLUE_LT, [
+            ("Web Portal:", "Streamlit v1.64 Multi-Page Portal (13 Active Modules)"),
+            ("Data Visuals:", "Plotly Interactive Charts · Matplotlib (300 DPI) · Seaborn"),
+            ("Runtime i18n:", "Thread-Safe Widget Interceptor (1,197 Terms · 12 Langs)"),
+            ("Script Support:", "Full LTR + Arabic & Urdu RTL Layout Injection + 14 Currencies"),
         ]),
         ("4. Database, Documents, Security & QA", C_MAROON, C_ROSE_LT, [
-            ("Relational DB:", "SQLite3 Enterprise Vault (31.28 MB · 23 Tables · SQL Console)"),
-            ("Security & Ledger:", "SHA-256 Cryptographic Audit Hashing · Isolated Vault CRUD"),
-            ("Doc Generators:", "ReportLab (IEEE Research PDFs & Certs) · python-pptx · OpenPyXL"),
-            ("QA & Hosting:", "Pytest + Streamlit AppTest (37/37 Pass) · Streamlit Cloud"),
+            ("SQLite Vault:", "SQLite3 (ewaste_enterprise.db 31.28 MB · 23 Tables)"),
+            ("Security & Auth:", "SHA-256 Password & Certificate Verification Tokens"),
+            ("Doc Exports:", "ReportLab (Research & Cert PDFs) · python-pptx · OpenPyXL"),
+            ("Testing & Host:", "Pytest + Streamlit AppTest (38/38 Pass) · Streamlit Cloud"),
         ]),
     ]
     for idx, (tc_title, tc_col, tc_bg, tc_bullets) in enumerate(tech_cards):
@@ -445,8 +433,8 @@ def build_deck(out_paths):
     _rect(s7, 0.45, 5.98, 12.43, 0.82, fill_rgb=C_NAVY, rounded=True)
     _textbox(
         s7, 0.65, 6.04, 12.03, 0.70,
-        "Repository Architecture:  src/ (9 Domain Engines)  ·  app/ (UI, Auto-ML & 3D Twin)  ·  data/ (23-Table SQLite DB)  ·  "
-        "docs/ (IEEE Research PDFs & Deck)  ·  tests/ (37 Automated Tests)",
+        "Repository Layout:  src/ (10 Domain & AI Engines)  ·  app/ (UI & Auto-ML)  ·  data/ (23-Table SQLite DB)  ·  "
+        "docs/ (Research Papers & PPTX)  ·  tests/ (38 Automated Tests)",
         font_size=11.2, bold=True, color=C_MINT, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
     )
 
@@ -456,14 +444,13 @@ def build_deck(out_paths):
 
     _add_picture_fit(s8, IMAGES["db_schema"], 0.45, 0.94, 8.05, 5.84, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.06)
 
-    # Right DB Stats Stack
     _rect(s8, 8.68, 0.94, 4.20, 1.50, fill_rgb=C_NAVY, rounded=True)
     _textbox(s8, 8.82, 1.02, 3.92, 0.32, "ENTERPRISE SQLITE STORAGE", font_size=11, bold=True, color=C_GOLD_TXT)
     _textbox(
         s8, 8.82, 1.36, 3.92, 1.00,
         "• ewaste_enterprise.db: 31.28 MB\n"
         "• 23 Relational Tables (8 Core + 8 Vault)\n"
-        "• Secondary Log Store: ewaste_history.db",
+        "• Secondary Store: ewaste_history.db",
         font_size=11.2, bold=True, color=C_WHITE
     )
 
@@ -480,39 +467,39 @@ def build_deck(out_paths):
     _rect(s8, 8.68, 4.98, 4.20, 1.80, fill_rgb=C_EMERALD_LT, line_rgb=C_EMERALD, line_pt=1.2, rounded=True)
     _textbox(s8, 8.82, 5.04, 3.92, 0.34, "LIVE DATABASE CONSOLE & AUDIT", font_size=11.2, bold=True, color=C_EMERALD)
     _add_bullets(s8, 8.80, 5.40, 3.96, 1.30, [
-        ("Database Page:", "Dedicated sidebar explorer before About."),
+        ("Database Page:", "Placed directly before About in sidebar."),
         ("Interactive SQL:", "Read-only query runner & CSV export."),
-        ("Audit Security:", "SHA-256 hashed certificates & pickups."),
+        ("Audit Security:", "SHA-256 verified certs & pickup logs."),
     ], font_size=10.8, space_after=4)
 
     # ── SLIDE 9: IMPLEMENTATION DETAILS ───────────────────────────────────────
     s9 = prs.slides.add_slide(blank)
-    _add_chrome(s9, 9, "Implementation Details", "Notice Component #10  |  Core Engineering Modules & Production Workflows")
+    _add_chrome(s9, 9, "Implementation Details", "Notice Component #10  |  Core Active Code Modules in Present EcoReclaim AI")
 
     modules = [
         ("app/auto_ml_pipeline.py", "Universal Format & Auto-ML Engine", C_EMERALD, [
             ("Canonical Converter:", "Normalizes CSV, XLSX, JSON, Parquet, XML & ZIP; auto-transposes tables."),
-            ("Ordered UI Flow:", "Raw Preview -> Model Leaderboard -> Green #00FF7F 9-Metal kg Revenue."),
+            ("Ordered UI Flow:", "Raw Preview -> 8-Model Leaderboard -> Green #00FF7F 9-Metal kg Revenue."),
         ]),
         ("src/astra_ai_engine.py", "Astra-GPT Pro (Voice + 7 Live Tools)", C_GOLD, [
             ("Bidirectional Voice:", "st.audio_input STT + Gemini 3.8 Flash 24kHz WAV TTS + Web Speech fallback."),
             ("7 Live DB Tools:", "Queries inventory, metal rates, boards, hubs, toxins, CPCB laws & ROI."),
         ]),
         ("src/st_i18n_runtime.py", "12-Language Runtime Localization", C_BLUE, [
-            ("Zero-Mutation Wrap:", "Intercepts Streamlit widgets & HTML with thread-local guard (1,192 terms)."),
+            ("Zero-Mutation Wrap:", "Intercepts Streamlit widgets & HTML with thread-local guard (1,197 terms)."),
             ("Global RTL + LTR:", "Instant UI switch across Hindi, Urdu, Arabic RTL & 9 other languages."),
         ]),
-        ("app/three_d_viewer.py", "3D PCB Twin & Hardware Assay", C_PURPLE, [
-            ("Three.js WebGL:", "Interactive 3D holographic PCB inspection of BGA, gold pins & capacitors."),
-            ("130-Board Matcher:", "Maps photo/video detections against verified gold/copper/palladium specs."),
+        ("src/device_specs_engine.py", "Vision Forensics & Hardware Assay", C_PURPLE, [
+            ("Photo & Video CV:", "OpenCV keyframe extraction + Gemini visual spectrometry estimation."),
+            ("130-Board Matcher:", "Maps detections against 130 boards & 1,500 PCB components for metal yield."),
         ]),
-        ("src/centers_engine.py", "Hub Dispatch & Safety Compliance", C_MAROON, [
-            ("Nearest Hubs:", "Haversine locator for 26 certified recycling centers + doorstep pickup."),
-            ("Stop-Work Audits:", "Enforces Pb/Hg/Cd PPE rules & CPCB/WEEE/RoHS SHA-256 certificates."),
+        ("src/centers_engine.py & safety", "Hub Dispatch, Recovery & Compliance", C_MAROON, [
+            ("Nearest Hubs:", "Haversine distance routing to 26 certified centers + doorstep pickup."),
+            ("Stop-Work Audits:", "Enforces Pb/Hg/Cd PPE rules & CPCB/WEEE/RoHS compliance certificates."),
         ]),
-        ("app/streamlit_app.py", "Enterprise Portal & Database Explorer", C_NAVY, [
-            ("13-Page Workspace:", "Dual Vision Scanner, Auto-ML, ROI Forecaster, Activity & Database UI."),
-            ("Resilient Design:", "Dual Guest/Account vault persistence & graceful offline API continuity."),
+        ("app/streamlit_app.py", "13-Module Portal & Database Explorer", C_NAVY, [
+            ("Full Workspace:", "Command Center, Auto-ML, Scan, Intake, Recovery, ROI, DB Console & About."),
+            ("Downloads & Auth:", "Direct .PPTX & .PDF downloads + Guest/Account vault isolation."),
         ]),
     ]
     for idx, (fname, mtitle, col, mb) in enumerate(modules):
@@ -564,7 +551,7 @@ def build_deck(out_paths):
     _textbox(
         s11, 0.60, 6.00, 6.15, 0.76,
         "Verified Completion: ~96% Overall (Threshold: >= 90%)\n"
-        "Automated Test Suite: 37 / 37 Pytest Tests Passing · Cloud Live",
+        "Automated Test Suite: 38 / 38 Pytest Tests Passing · Cloud Live",
         font_size=11.5, bold=True, color=C_MINT, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
     )
 
@@ -578,8 +565,8 @@ def build_deck(out_paths):
             ("Investor Viability:", "Multi-month CAPEX/OPEX ROI forecasting across 14 localized currencies."),
         ]),
         ("Operational & Research Contributions", C_BLUE, C_BLUE_LT, [
-            ("Zero-Jargon Voice UX:", "Non-technical yard teams operate the platform in 12 languages via Astra-GPT Pro."),
-            ("Auditable Provenance:", "Persistent 23-table SQLite records + SHA-256 certificates + published paper."),
+            ("Zero-Jargon Voice UX:", "Non-technical yard teams operate all 13 modules in 12 languages via Astra-GPT Pro."),
+            ("Auditable Provenance:", "Persistent 23-table SQLite Vault + CPCB certificates + published research paper."),
         ]),
     ]
     oy = 0.94
@@ -594,7 +581,6 @@ def build_deck(out_paths):
     s12 = prs.slides.add_slide(blank)
     _add_chrome(s12, 12, "Thank You & Questionnaires (Q&A)", "Project Progress Presentation Complete  |  10-Minute Talk + 2-Minute Questionnaires")
 
-    # Left Hero Thank You Banner
     _rect(s12, 0.45, 0.98, 7.75, 1.82, fill_rgb=C_NAVY, rounded=True)
     _rect(s12, 0.45, 0.98, 7.75, 0.10, fill_rgb=C_EMERALD)
     _textbox(
@@ -609,16 +595,14 @@ def build_deck(out_paths):
         font_size=12.5, bold=True, color=C_MINT, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
     )
 
-    # Live Access & Verification Card
     _rect(s12, 0.45, 2.94, 7.75, 1.78, fill_rgb=C_EMERALD_LT, line_rgb=C_EMERALD, line_pt=1.2, rounded=True)
     _textbox(s12, 0.65, 3.02, 7.35, 0.32, "LIVE DEPLOYMENT & VERIFICATION REPOSITORY", font_size=12, bold=True, color=C_EMERALD)
     _add_bullets(s12, 0.65, 3.38, 7.35, 1.26, [
         ("Live Web Application:", "https://ewaste-ai-azhar.streamlit.app/"),
         ("GitHub Source Code:", "https://github.com/azharlionkgf/ewaste-ai (Branch: main)"),
-        ("Automated Quality Gate:", "37 / 37 Pytest End-to-End Tests Passed  |  23 SQLite Tables (31.28 MB)"),
+        ("Automated Quality Gate:", "38 / 38 Pytest End-to-End Tests Passed  |  23 SQLite Tables (31.28 MB)"),
     ], font_size=11.8, space_after=6)
 
-    # Student, Guide & College Card
     _rect(s12, 0.45, 4.86, 7.75, 1.94, fill_rgb=C_WHITE, line_rgb=C_MAROON, line_pt=1.4, rounded=True)
     _rect(s12, 0.45, 4.86, 7.75, 0.38, fill_rgb=C_MAROON)
     _textbox(s12, 0.65, 4.88, 7.35, 0.34, "ACADEMIC ATTRIBUTION  ·  SECAB INSTITUTE OF ENGINEERING & TECHNOLOGY, VIJAYAPUR", font_size=10.5, bold=True, color=C_WHITE, valign=MSO_ANCHOR.MIDDLE)
@@ -633,7 +617,6 @@ def build_deck(out_paths):
         font_size=12.5, bold=True, color=C_NAVY, valign=MSO_ANCHOR.MIDDLE
     )
 
-    # Right Emblem Visual
     _add_picture_fit(s12, IMAGES["thankyou"], 8.40, 0.98, 4.48, 5.10, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.14)
     _rect(s12, 8.40, 6.18, 4.48, 0.62, fill_rgb=C_NAVY, rounded=True)
     _textbox(

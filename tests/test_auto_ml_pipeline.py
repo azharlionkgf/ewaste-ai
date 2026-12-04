@@ -938,6 +938,7 @@ def test_mca_presentation_12slides_and_downloads():
     joined = "\n".join(full_text)
     for topic in required_topics:
         assert topic in joined, f"Presentation missing required topic: {topic}"
+    assert "Three.js" not in joined and "YOLOv8" not in joined and "ResNet50" not in joined and "3D PCB" not in joined
 
     # Verify in-app PPTX & PDF download buttons render cleanly on Home & About
     at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=45)
