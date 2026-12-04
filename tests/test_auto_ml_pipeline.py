@@ -904,4 +904,60 @@ def test_astra_gpt_pro_voice_assistant_tools_and_ui():
     assert at.session_state["app_lang"] == "hi"
 
 
+def test_mca_presentation_12slides_and_downloads():
+    from pptx import Presentation
+    from streamlit.testing.v1 import AppTest
+
+    pptx_path = os.path.join(PROJECT_ROOT, "docs", "EcoReclaim_AI_Progress_Presentation_12Slides.pptx")
+    assert os.path.exists(pptx_path) and os.path.getsize(pptx_path) > 500_000
+    prs = Presentation(pptx_path)
+    assert len(prs.slides) == 12
+
+    required_topics = [
+        "Title & Introduction",
+        "Problem Statement",
+        "Objectives",
+        "Existing System",
+        "Proposed System",
+        "Block Diagram",
+        "Methodology",
+        "Technologies",
+        "Database Design",
+        "Implementation Details",
+        "Screenshots",
+        "Current Progress",
+        "Expected Outcomes",
+        "Thank You",
+    ]
+    full_text = []
+    for idx, slide in enumerate(prs.slides, 1):
+        stxt = "\n".join(sh.text for sh in slide.shapes if sh.has_text_frame)
+        assert "Azhar Fareed Mulla" in stxt, f"Slide {idx} missing student name"
+        assert "Dr. Nisha S. Amin" in stxt, f"Slide {idx} missing guide name"
+        full_text.append(stxt)
+    joined = "\n".join(full_text)
+    for topic in required_topics:
+        assert topic in joined, f"Presentation missing required topic: {topic}"
+
+    # Verify in-app PPTX & PDF download buttons render cleanly on Home & About
+    at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=45)
+    at.run()
+    assert len(at.exception) == 0
+    guest_btns = [b for b in at.button if "Guest" in b.label]
+    if guest_btns:
+        guest_btns[0].click()
+        at.run()
+    assert len(at.exception) == 0
+    home_md = "\n".join(m.value for m in at.markdown)
+    assert "MCA PROJECT PRESENTATION" in home_md
+
+    nav = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav.set_value("ℹ️ About")
+    at.run()
+    assert len(at.exception) == 0
+    about_md = "\n".join(m.value for m in at.markdown)
+    assert "MCA PROJECT PRESENTATION" in about_md
+
+
+
 

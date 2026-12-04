@@ -2501,6 +2501,59 @@ This industrial audit evaluates the material throughput, precious metal yield po
             log_user_activity("Smart Analyzer", "Downloaded ESG Dossier", org_name, dossier_title)
 
 
+@st.cache_data(show_spinner=False)
+def _load_doc_file_bytes(file_path: str) -> bytes:
+    with open(file_path, "rb") as _f:
+        return _f.read()
+
+
+def _render_academic_downloads(key_prefix: str = "home"):
+    """Render shared MCA project presentation (.pptx) & research paper (.pdf) download controls."""
+    docs_dir = os.path.join(PROJECT_ROOT, "docs")
+    deliverables = [
+        (
+            "📊 Download 12-Slide PPTX",
+            "EcoReclaim_AI_Progress_Presentation_12Slides.pptx",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            f"dl_mca_pptx_{key_prefix}",
+        ),
+        (
+            "📄 Download Research Paper (.PDF)",
+            "EcoReclaim_AI_Research_Paper_02Dec2026.pdf",
+            "application/pdf",
+            f"dl_mca_paper_{key_prefix}",
+        ),
+        (
+            "📑 Download Abstract & Intro (.PDF)",
+            "EcoReclaim_AI_Abstract_Introduction_02Dec2026.pdf",
+            "application/pdf",
+            f"dl_mca_abs_{key_prefix}",
+        ),
+    ]
+    available = [d for d in deliverables if os.path.exists(os.path.join(docs_dir, d[1]))]
+    if not available:
+        return
+    st.markdown(
+        '<div style="color:#FFD700;font-size:.82rem;font-weight:700;letter-spacing:1.2px;margin:8px 0 6px 0;">'
+        '🎓 MCA PROJECT PRESENTATION &amp; RESEARCH DOWNLOADS'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    cols = st.columns(len(available))
+    for col, (btn_label, fname, mime_t, btn_key) in zip(cols, available):
+        fpath = os.path.join(docs_dir, fname)
+        with col:
+            if st.download_button(
+                btn_label,
+                data=_load_doc_file_bytes(fpath),
+                file_name=fname,
+                mime=mime_t,
+                use_container_width=True,
+                key=btn_key,
+            ):
+                log_user_activity("Academic Deliverables", "Downloaded Document", fname, f"Portal: {key_prefix}")
+
+
 # ═══ DASHBOARD ═══
 if page_id == "home":
     st.markdown(f'<h1 class="glow-title" style="font-size:2.5rem;">{T("dash_title", "🏠 DASHBOARD")}</h1>', unsafe_allow_html=True)
@@ -2516,6 +2569,7 @@ if page_id == "home":
             <span style="font-size:1.1rem;font-family:'Georgia',serif;color:#E8E8E8;font-weight:600;">Dr. Nisha S Amin</span></div>
         </div>
     </div>''', unsafe_allow_html=True)
+    _render_academic_downloads("home")
     st.markdown('<div class="animated-line"></div>', unsafe_allow_html=True)
 
     hist = get_history(500)
@@ -4358,7 +4412,7 @@ elif page_id == "about":
         # ── TEST COVERAGE ──
         st.markdown(f'''<div class="glass-card" style="text-align:center;margin:12px 0;">
             <div style="display:flex;justify-content:center;gap:30px;flex-wrap:wrap;">
-                <div><div style="font-size:1.5rem;">✅</div><strong style="color:#00FF7F;font-size:1.4rem;">26/26</strong><br><span style="color:#888;font-size:.75rem;">Automated Tests Pass</span></div>
+                <div><div style="font-size:1.5rem;">✅</div><strong style="color:#00FF7F;font-size:1.4rem;">38/38</strong><br><span style="color:#888;font-size:.75rem;">Automated Tests Pass</span></div>
                 <div><div style="font-size:1.5rem;">🔒</div><strong style="color:#00BFFF;font-size:1.4rem;">ACID</strong><br><span style="color:#888;font-size:.75rem;">DB Transactions</span></div>
                 <div><div style="font-size:1.5rem;">🌐</div><strong style="color:#FFD700;font-size:1.4rem;">12</strong><br><span style="color:#888;font-size:.75rem;">Languages</span></div>
                 <div><div style="font-size:1.5rem;">💱</div><strong style="color:#DC143C;font-size:1.4rem;">14</strong><br><span style="color:#888;font-size:.75rem;">Currencies</span></div>
@@ -4372,6 +4426,7 @@ elif page_id == "about":
             <span style="color:#ccc;font-size:.86rem;">Built for Circular Urban Mining • ACID SQLite Persistence • TLS Zero-Trust Audit Ready</span><br>
             <span style="color:#888;font-size:.76rem;">WEEE Directive 2012/19/EU • EU RoHS 2011/65/EU • CPCB E-Waste Rules 2022 • Basel Convention</span>
         </div>''', unsafe_allow_html=True)
+        _render_academic_downloads("about")
 
     elif about_opt == "📜 Compliance Hub (Regulations, Hazards & Certificates)":
         st.markdown('<div class="section-header">📜 COMPLIANCE HUB — REGULATIONS, HAZARDS &amp; CERTIFICATES</div>', unsafe_allow_html=True)
