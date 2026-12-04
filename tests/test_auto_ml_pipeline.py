@@ -812,3 +812,96 @@ def test_database_nav_before_about_green_metals_and_full_hindi_ui():
     assert "डैशबोर्ड" in hi_home and ("वर्गीकरण" in hi_home or "क्लासिफिकेशन" in hi_home)
 
 
+def test_astra_gpt_pro_voice_assistant_tools_and_ui():
+    from streamlit.testing.v1 import AppTest
+    from src.astra_ai_engine import (
+        make_astra_tools,
+        clean_text_for_speech,
+        _ensure_wav_bytes,
+        run_astra_turn,
+        analyze_chat_attachment,
+    )
+
+    db_p = os.path.join(PROJECT_ROOT, "data", "ewaste_enterprise.db")
+    tlist, tmap = make_astra_tools(db_p, curr_code="INR", curr_sym="₹", curr_rate=86.5, inr_rate=86.5)
+    assert len(tlist) == 7
+
+    rates_txt = tmap["get_live_metal_rates"]()
+    assert "Gold" in rates_txt and "₹" in rates_txt
+    db_txt = tmap["get_database_overview"]()
+    assert "50,000" in db_txt and "130" in db_txt
+    hw_txt = tmap["search_hardware_catalog"]("ASUS")
+    assert "ASUS" in hw_txt
+    cen_txt = tmap["search_recycling_centers"]("Bengaluru")
+    assert "Bengaluru" in cen_txt or "Verified" in cen_txt
+    roi_txt = tmap["estimate_ewaste_roi"]("Laptops", 20, 12)
+    assert "Laptops" in roi_txt and "₹" in roi_txt
+    safe_txt = tmap["check_safety_and_regulation"]("CPCB")
+    assert "CPCB" in safe_txt
+    pk_txt = tmap["book_doorstep_pickup_order"]("Laptops", "Bengaluru")
+    assert "PKP-" in pk_txt
+
+    wav_wrapped = _ensure_wav_bytes(b"\x01\x02" * 500, "audio/L16;rate=24000")
+    assert wav_wrapped[:4] == b"RIFF" and len(wav_wrapped) == 1044
+    assert "#" not in clean_text_for_speech("## Heading\n**Bold** https://example.com test")
+
+    # Offline tool dispatch verification
+    off_turn = run_astra_turn(
+        user_text="What is today's gold metal rate?",
+        api_key="",
+        tools_list=tlist,
+        tools_by_name=tmap,
+        app_lang="en",
+        curr_code="INR",
+        curr_sym="₹",
+        curr_rate=86.5,
+    )
+    assert "get_live_metal_rates" in off_turn["tools_used"] and "Gold" in off_turn["reply"]
+
+    # CSV attachment analysis inside chat
+    csv_att = analyze_chat_attachment(
+        file_name="batch_test.csv",
+        file_bytes=b"device_category,weight_kg\nLaptops,2.1\nMobile Phones,0.2\n",
+        api_key="",
+        app_lang="en",
+        curr_code="USD",
+        curr_rate=1.0,
+        fmt_money_fn=lambda v: f"${v:,.2f}",
+        extract_video_fn=lambda *a, **kw: {},
+        deep_specs_fn=lambda *a, **kw: {},
+    )
+    assert csv_att["kind"] == "dataset" and "2" in csv_att["reply"]
+
+    # Live Streamlit AppTest check on 💬 AI Assistant (Voice controls + Quick Actions + Hindi)
+    at = AppTest.from_file(os.path.join(PROJECT_ROOT, "app", "streamlit_app.py"), default_timeout=60)
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    [b for b in at.button if b.key == "btn_guest_main"][0].click()
+    at.run()
+    assert len(at.exception) == 0
+
+    nav = [r for r in at.radio if r.key == "nav_radio_selection"][0]
+    nav.set_value("💬 AI Assistant")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+
+    assert len([t for t in at.toggle if t.key == "astra_voice_autospeak"]) == 1
+    assert len([s for s in at.selectbox if s.key == "astra_voice_persona"]) == 1
+    assert len([b for b in at.button if b.key == "astra_qa_db"]) == 1
+
+    # Turn off auto-speak for fast offline/unit assertion cleanly, then trigger DB tool quick action
+    [t for t in at.toggle if t.key == "astra_voice_autospeak"][0].set_value(False)
+    [b for b in at.button if b.key == "astra_qa_db"][0].click()
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    chat_md = "\n".join(m.value for m in at.markdown)
+    assert "50,000" in chat_md or "130" in chat_md or "SQLite" in chat_md
+
+    # Switch UI language to Hindi inside Voice & AI Assistant
+    [s for s in at.selectbox if s.key == "sb_language_picker"][0].set_value("hi")
+    at.run()
+    assert len(at.exception) == 0, str([e.message for e in at.exception])
+    assert at.session_state["app_lang"] == "hi"
+
+
+

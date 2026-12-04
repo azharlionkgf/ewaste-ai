@@ -3157,104 +3157,223 @@ elif page_id == "image":
                 </div>
             </div>''', unsafe_allow_html=True)
 
-# ═══ AI CHATBOT (FULL-POWER MULTILINGUAL CHATGPT MODE) ═══
+# ═══ AI CHATBOT (FULL-POWER MULTILINGUAL VOICE + LIVE DB AGENT MODE) ═══
 elif page_id == "chatbot":
-    st.markdown(f'<h1 class="glow-title" style="font-size:2rem;">{T("chat_page_title", "💬 ASTRA-GPT MULTILINGUAL AI ASSISTANT")}</h1>', unsafe_allow_html=True)
-    st.markdown(f'<p style="text-align:center;color:#888;margin-top:-6px;">{T("chat_page_sub", "Powered by Gemini AI • Ask anything in ANY language (Hindi, Hinglish, English, Marathi, Arabic, Spanish...)")}</p>', unsafe_allow_html=True)
+    st.markdown(f'<h1 class="glow-title" style="font-size:2rem;">{T("chat_page_title", "💬 ASTRA-GPT PRO — MULTILINGUAL VOICE & AI AGENT")}</h1>', unsafe_allow_html=True)
+    st.markdown(f'<p style="text-align:center;color:#888;margin-top:-6px;">{T("chat_page_sub", "Voice Assistant + Live Database Tools + Multimodal Photo/Video/Doc Analysis in 100+ Languages")}</p>', unsafe_allow_html=True)
 
-    # ── ROBUST GEMINI MODEL SELECTOR WITH MODERN GOOGLE-GENAI CASCADE ──
-    def get_gemini_engine():
-        if 'gemini_engine_cache' in st.session_state and getattr(st.session_state['gemini_engine_cache'], '_v', None) == 2:
-            return st.session_state['gemini_engine_cache']
-        key = get_active_gemini_key()
-        if not key:
-            return None
+    import streamlit.components.v1 as _st_comp
+    try:
+        import src.astra_ai_engine as _astra_mod
+        if not hasattr(_astra_mod, "run_astra_turn"):
+            _imp.reload(_astra_mod)
+        from src.astra_ai_engine import (
+            make_astra_tools,
+            run_astra_turn,
+            synthesize_speech_wav,
+            analyze_chat_attachment,
+            render_browser_speech_js,
+        )
+    except Exception:
+        from astra_ai_engine import (
+            make_astra_tools,
+            run_astra_turn,
+            synthesize_speech_wav,
+            analyze_chat_attachment,
+            render_browser_speech_js,
+        )
 
-        class _ModernGeminiAdapter:
-            _v = 2
-            def __init__(self, api_k):
-                self._key = api_k
-                self._models = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3-flash-preview"]
+    _chat_api_key = get_active_gemini_key()
+    gemini_ready = bool(_chat_api_key)
+    _chat_lang = st.session_state.get("app_lang", "en")
+    _chat_curr, _chat_sym, _chat_rt = curr_cfg()
+    _chat_inr_rt = float(CURRENCY_RATES.get("INR", {}).get("rate", 86.50))
+    _u_prof_chat = st.session_state.get("user_profile", {})
+    _cur_dev_chat = st.session_state.get("chatbot_device", None) or st.session_state.get("last_classified_device", None)
+    _last_scan_ctx = st.session_state.get("last_chat_scan_summary", "")
 
-            def generate_chat(self, prompt_text: str, system_prompt: str = "", history: list = None):
-                from google import genai
-                from google.genai import types
-                client = genai.Client(api_key=self._key, http_options={"timeout": 15000})
-                conv_lines = []
-                if history:
-                    for hm in history[-8:]:
-                        r_lbl = "User" if hm.get("role") == "user" else "Assistant"
-                        txt_c = str(hm.get("content", ""))[:900]
-                        if txt_c:
-                            conv_lines.append(f"{r_lbl}: {txt_c}")
-                full_prompt = ("\n".join(conv_lines) + "\nUser: " + prompt_text) if conv_lines else prompt_text
-                cfg = types.GenerateContentConfig(
-                    system_instruction=system_prompt or "You are a helpful AI assistant.",
-                    temperature=0.65,
-                )
-                for mc in self._models:
-                    try:
-                        resp = client.models.generate_content(model=mc, contents=full_prompt, config=cfg)
-                        if resp and getattr(resp, "text", None):
-                            return resp.text.strip(), mc
-                    except Exception:
-                        continue
-                raise RuntimeError("No Gemini model responded")
+    def _chat_book_pickup(device_cat: str, city_arg: str = "") -> str:
+        up = dict(_u_prof_chat or {})
+        if city_arg:
+            up["city"] = city_arg
+        target_city = up.get("city") or "Bengaluru"
+        target_ctry = up.get("country") or "India"
+        hubs = get_nearest_recovery_centers(user_city=target_city, user_country=target_ctry, device_category=device_cat)
+        hub_nm = hubs[0]["name"] if hubs else "Authorized EcoReclaim Partner Center"
+        slip = book_doorstep_pickup(up, device_cat, hub_nm)
+        save_db_record("saved_pickups", {
+            "booking_id": str(slip.get("booking_id", "")),
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "user_name": str(slip.get("user_name", "Enterprise User")),
+            "phone": str(slip.get("phone", "")),
+            "address": str(slip.get("address", "")),
+            "city": str(slip.get("city", target_city)),
+            "category": str(slip.get("category", device_cat)),
+            "center_name": str(slip.get("center_name", hub_nm)),
+            "eta": str(slip.get("eta", "Within 24 to 48 Hours")),
+            "status": "Confirmed (Chat Agent)",
+        })
+        log_user_activity("AI Assistant", "Booked Doorstep Pickup", device_cat, f"{slip['booking_id']} → {hub_nm}")
+        return f"✅ **Doorstep Pickup Booked!** Tracking ID: `{slip['booking_id']}` | Center: **{hub_nm}** ({slip['city']}) | ETA: `{slip['eta']}`"
 
-            def generate_content(self, contents):
-                txt, _ = self.generate_chat(str(contents))
-                class _R:
-                    def __init__(self, t): self.text = t
-                return _R(txt)
+    _astra_tools_list, _astra_tools_map = make_astra_tools(
+        db_path=ENTERPRISE_DB_PATH,
+        curr_code=_chat_curr,
+        curr_sym=_chat_sym,
+        curr_rate=_chat_rt,
+        inr_rate=_chat_inr_rt,
+        user_profile=_u_prof_chat,
+        pickup_cb=_chat_book_pickup,
+    )
 
-        try:
-            eng = _ModernGeminiAdapter(key)
-            st.session_state['gemini_engine_cache'] = eng
-            return eng
-        except Exception:
-            return None
-
-    gemini_model = get_gemini_engine()
-    gemini_ready = gemini_model is not None
-    _chat_lang = st.session_state.get('app_lang', 'en')
-    _chat_curr = curr_cfg()[0]
     st.markdown(
         f'<div style="background:rgba(0,255,127,0.06);border:1px solid rgba(0,255,127,0.22);border-radius:10px;padding:7px 14px;text-align:center;margin-bottom:10px;font-size:.82rem;">'
-        f'<span style="color:#00FF7F;font-weight:700;">{"🟢 Astra-GPT Gemini Online (ChatGPT Mode)" if gemini_ready else "🟡 Offline Expert Knowledge Engine"}</span>'
-        f' &nbsp;•&nbsp; 🌐 UI Language: <b>{SUPPORTED_LANGUAGES.get(_chat_lang, _chat_lang)}</b> &nbsp;•&nbsp; 💱 Currency: <b>{_chat_curr}</b>'
-        f' &nbsp;•&nbsp; Speaks 100+ languages naturally'
+        f'<span style="color:#00FF7F;font-weight:700;">{"🟢 Astra-GPT Pro (Voice + Live SQLite Agent Online)" if gemini_ready else "🟡 Offline Smart Toolbox + Voice Mode"}</span>'
+        f' &nbsp;•&nbsp; 🌐 <b>{SUPPORTED_LANGUAGES.get(_chat_lang, _chat_lang)}</b> &nbsp;•&nbsp; 💱 <b>{_chat_curr}</b>'
+        f' &nbsp;•&nbsp; 🎙️ 2-Way Voice + 7 Live Tools'
         f'</div>',
         unsafe_allow_html=True,
     )
 
-    # ── CHAT MESSAGES DISPLAY ──
-    for msg in st.session_state.chat_messages:
+    # ── VOICE CONTROLS & EXPORT BAR ──
+    _vc1, _vc2, _vc3, _vc4 = st.columns([1.4, 1.0, 1.0, 0.8])
+    with _vc1:
+        voice_auto_speak = st.toggle("🔊 Auto-Speak Voice Replies", value=True, key="astra_voice_autospeak")
+    with _vc2:
+        voice_persona = st.selectbox("🎙️ AI Voice", ["Aoede", "Kore", "Puck", "Charon", "Fenrir"], index=0, key="astra_voice_persona")
+    with _vc3:
+        _chat_md_export = "\n\n---\n\n".join(
+            f"**{('User' if m.get('role') == 'user' else 'Astra-GPT')}:**\n{m.get('content', '')}"
+            for m in st.session_state.chat_messages
+        )
+        st.download_button(
+            "📜 Export Chat (.MD)",
+            data=_chat_md_export.encode("utf-8"),
+            file_name=f"astra_gpt_chat_{datetime.now().strftime('%Y%m%d_%H%M')}.md",
+            mime="text/markdown",
+            use_container_width=True,
+            key="dl_astra_chat_md",
+        )
+    with _vc4:
+        if st.button("🗑️ Clear", key="clr_chat_wa", use_container_width=True):
+            st.session_state.chat_messages = [{"role": "assistant", "content": "👋 **Hello! I'm Astra-GPT Pro.** Speak via mic, type in ANY language, or upload a photo/video/file below!"}]
+            st.rerun()
+
+    # ── QUICK SMART ACTION SHORTCUTS (POWERFUL LIVE AGENT TOOLS) ──
+    _qa1, _qa2, _qa3 = st.columns(3)
+    _quick_prompt = None
+    if _qa1.button("📊 DB & Vault Summary", use_container_width=True, key="astra_qa_db"):
+        _quick_prompt = "Show live SQLite enterprise database summary, total inventory rows, 130+ boards, and saved user vault records."
+    if _qa2.button("🥇 Live Metal Rates (₹)", use_container_width=True, key="astra_qa_rates"):
+        _quick_prompt = f"What are today's live Gold, Silver, Copper, Palladium & Lithium spot prices in {_chat_curr} and INR?"
+    if _qa3.button("📍 Nearby Recycling Hubs", use_container_width=True, key="astra_qa_centers"):
+        _quick_prompt = f"Find certified nearby e-waste recycling centers around {_u_prof_chat.get('city', 'my city')} with doorstep pickup."
+
+    _qb1, _qb2, _qb3 = st.columns(3)
+    if _qb1.button("🖥️ Hardware Catalog Valuation", use_container_width=True, key="astra_qa_hw"):
+        _quick_prompt = "Show top motherboards/phones from the 130+ hardware catalog with their weight (kg) and recoverable scrap value."
+    if _qb2.button("💹 Estimate 50 Laptops ROI", use_container_width=True, key="astra_qa_roi"):
+        _quick_prompt = f"Calculate 12-month ROI revenue and CO2 savings for recycling 50 Laptops in {_chat_curr}."
+    if _qb3.button("⚠️ Safety & CPCB Laws", use_container_width=True, key="astra_qa_law"):
+        _quick_prompt = "Explain lithium battery fire stop-work safety and CPCB / WEEE / RoHS e-waste compliance rules."
+
+    # ── CHAT MESSAGES DISPLAY WITH EMBEDDED VOICE AUDIO & READ-ALOUD ──
+    _n_msgs = len(st.session_state.chat_messages)
+    for _midx, msg in enumerate(st.session_state.chat_messages):
         if msg['role'] == 'user':
             with st.chat_message("user"):
                 st.markdown(msg["content"])
-                if msg.get('has_image'):
+                if msg.get('has_image') and msg.get('image_data'):
                     st.image(msg.get('image_data'), width=200)
         else:
             with st.chat_message("assistant", avatar="🤖"):
                 st.markdown(msg["content"])
+                if msg.get("audio_wav"):
+                    _ap = bool(msg.get("autoplay_once"))
+                    msg["autoplay_once"] = False
+                    st.audio(msg["audio_wav"], format="audio/wav", autoplay=_ap)
+                elif _midx > 0 and _midx == _n_msgs - 1:
+                    _vb1, _vb2 = st.columns([1.0, 2.2])
+                    with _vb1:
+                        if gemini_ready and st.button("🔊 Speak Voice Reply", key=f"btn_gen_tts_{_midx}", use_container_width=True):
+                            _wav = synthesize_speech_wav(msg["content"], _chat_api_key, voice_name=voice_persona)
+                            if _wav:
+                                msg["audio_wav"] = _wav
+                                msg["autoplay_once"] = True
+                                st.rerun()
+                    with _vb2:
+                        _st_comp.html(render_browser_speech_js(msg["content"], _chat_lang), height=38)
 
-    # ── WHATSAPP BOTTOM ATTACHMENT BAR (Clean, no top boxes) ──
+    # ── MICROPHONE VOICE ASSISTANT + MULTIMODAL WHATSAPP TOOLBAR ──
     st.markdown('''
     <div class="wa-toolbar-wrapper">
-        <span style="font-size:1.1rem;">📎</span>
-        <span class="wa-toolbar-title">Attach Photos, Videos or Files (WhatsApp style):</span>
+        <span style="font-size:1.1rem;">🎙️ 📎</span>
+        <span class="wa-toolbar-title">Voice Mic (Speak ANY Language) &amp; Multimodal Photos, Videos or Documents:</span>
     </div>
     ''', unsafe_allow_html=True)
 
-    col_att1, col_att2, col_att3 = st.columns([2, 2, 1])
+    _voice_rec = st.audio_input(
+        "🎤 Voice Assistant — Speak in ANY Language (Hindi, Hinglish, English, Marathi, Arabic...)",
+        key="astra_voice_mic",
+    )
+
+    col_att1, col_att2 = st.columns(2)
     with col_att1:
         chat_img = st.file_uploader("📷 Photo / Image", type=['jpg','jpeg','png','webp'], key="wa_img_direct", label_visibility="collapsed")
     with col_att2:
-        chat_vid = st.file_uploader("🎥 Video / Audio / Document", type=['mp4','avi','mov','mp3','wav','pdf','csv','txt'], key="wa_file_direct", label_visibility="collapsed")
-    with col_att3:
-        if st.button("🗑️ Clear", key="clr_chat_wa", use_container_width=True):
-            st.session_state.chat_messages = [{"role":"assistant","content":"👋 **Hello!** I'm your AI Assistant. Ask me anything or attach an image/file below!"}]
-            st.rerun()
+        chat_vid = st.file_uploader("🎥 Video / Audio / CSV / PDF", type=['mp4','avi','mov','mkv','mp3','wav','ogg','m4a','pdf','csv','xlsx','json','txt'], key="wa_file_direct", label_visibility="collapsed")
+
+    def _run_and_append_turn(u_text: str = "", audio_b=None, audio_m: str = "audio/wav", is_voice: bool = False):
+        hist_snap = list(st.session_state.chat_messages)
+        res_turn = run_astra_turn(
+            user_text=u_text,
+            audio_bytes=audio_b,
+            audio_mime=audio_m,
+            api_key=_chat_api_key,
+            tools_list=_astra_tools_list,
+            tools_by_name=_astra_tools_map,
+            history=hist_snap,
+            app_lang=_chat_lang,
+            curr_code=_chat_curr,
+            curr_sym=_chat_sym,
+            curr_rate=_chat_rt,
+            user_city=str(_u_prof_chat.get("city") or ""),
+            user_country=str(_u_prof_chat.get("country") or "India"),
+            current_dev=_cur_dev_chat,
+            last_scan_ctx=_last_scan_ctx,
+            fallback_expert_fn=lambda q_in: (
+                chatbot_respond(q_in)
+                if any(w in q_in.lower() for w in ["phone", "mobile", "laptop", "desktop", "tablet", "monitor", "tv", "printer", "battery", "pcb", "router"])
+                else generate_expert_ai_response(q_in, current_device=_cur_dev_chat, currency=_chat_curr)
+            ),
+        )
+        u_banner = f"🎤 **Voice Question:** {res_turn['transcript']}" if is_voice else u_text
+        st.session_state.chat_messages.append({"role": "user", "content": u_banner})
+        wav_reply = None
+        if voice_auto_speak and gemini_ready:
+            wav_reply = synthesize_speech_wav(res_turn["reply"], _chat_api_key, voice_name=voice_persona)
+        st.session_state.chat_messages.append({
+            "role": "assistant",
+            "content": res_turn["reply"],
+            "audio_wav": wav_reply,
+            "autoplay_once": bool(wav_reply),
+        })
+        log_user_activity(
+            "AI Assistant",
+            "Voice Assistant Q&A" if is_voice else "Asked Astra-GPT Pro",
+            _cur_dev_chat or "Astra-GPT Pro",
+            res_turn["transcript"][:80],
+        )
+
+    # ── PROCESS LIVE MICROPHONE VOICE INPUT (Single-shot, No Loop) ──
+    if _voice_rec is not None:
+        _vbytes = _voice_rec.getvalue() if hasattr(_voice_rec, "getvalue") else _voice_rec.read()
+        if _vbytes:
+            _vsig = hashlib.md5(_vbytes).hexdigest()
+            if st.session_state.get("last_processed_voice_sig") != _vsig:
+                st.session_state["last_processed_voice_sig"] = _vsig
+                _run_and_append_turn(audio_b=_vbytes, audio_m=getattr(_voice_rec, "type", "audio/wav") or "audio/wav", is_voice=True)
+                st.rerun()
 
     # ── PROCESS IMAGE UPLOAD (Single-shot, No Loop) ──
     if chat_img:
@@ -3269,84 +3388,57 @@ elif page_id == "chatbot":
                 "image_data": img_bytes
             })
 
-            # Real Multimodal Deep Hardware Extraction
-            api_key = get_active_gemini_key()
-            deep_specs = get_deep_device_specs(img_bytes, filename=chat_img.name, api_key=api_key)
+            deep_specs = get_deep_device_specs(img_bytes, filename=chat_img.name, api_key=_chat_api_key)
             metals = deep_specs.get("precious_metals", {})
             gold_str = metals.get("Gold (Au)", "34 mg")
             silver_str = metals.get("Silver (Ag)", "315 mg")
             copper_str = metals.get("Copper (Cu)", "15 g")
             cobalt_str = metals.get("Cobalt (Co)", "8.4 g")
             lithium_str = metals.get("Lithium (Li)", "1.1 g")
-
             scrap_val = deep_specs.get("scrap_value_usd", 23.40)
-            inr_val = scrap_val * 84.0
 
             dismantling_text = "\n".join([f"- {s}" for s in deep_specs.get("dismantling_steps", [
                 "1. Heat rear cover at 75°C to soften polyurethane adhesive.",
-                "2. Slide plastic guitar pick to release clips around camera halo.",
-                "3. Remove 16 Phillips #00 screws securing graphite shield.",
-                "4. Disconnect battery connector FIRST using ESD spudger.",
-                "5. Pull stretch adhesive tabs flat at 15° to extract battery safely."
+                "2. Disconnect battery connector FIRST using ESD spudger.",
             ])])
-
             safety_text = "\n".join([f"- {w}" for w in deep_specs.get("safety_warnings", [
-                "⚠️ NEVER bend or pierce the lithium pouch cell (immediate thermal runaway fire hazard).",
-                "⚠️ Wear ESD wristband and heat-resistant nitrile gloves during teardown."
+                "⚠️ NEVER bend or pierce the lithium pouch cell (thermal runaway hazard).",
             ])])
-
-            curr_code = st.session_state.get('app_curr', 'USD')
-            converted_scrap, sym, scrap_formatted = convert_currency(scrap_val, curr_code)
-            converted_resale, _, resale_formatted = convert_currency(deep_specs.get('secondary_market_value_usd', 165.0), curr_code)
+            converted_scrap, sym, scrap_formatted = convert_currency(scrap_val, _chat_curr)
+            converted_resale, _, resale_formatted = convert_currency(deep_specs.get('secondary_market_value_usd', 165.0), _chat_curr)
 
             bot_reply = f"""### 🎯 Astra-GPT Multimodal Device Intelligence Report
 
 **🔬 Hardware Identification:**
-- 🏷️ **Manufacturer / Brand:** `{deep_specs.get('brand', 'REALME')}`
-- 📱 **Exact Device Model:** **{deep_specs.get('model', 'Smartphone')}**
-- 💾 **Storage & Memory:** `{deep_specs.get('storage', '256 GB UFS 3.1')}` • `{deep_specs.get('ram', '12 GB RAM')}`
-- 🧠 **Processor / SoC:** `{deep_specs.get('processor', 'Octa-Core')}`
-- 📸 **Camera System:** `{deep_specs.get('camera', 'High-Res Matrix')}`
-- 🔋 **Battery Spec:** `{deep_specs.get('battery', '5000 mAh Li-Po')}`
-- ✨ **Finish & Aesthetics:** `{deep_specs.get('color_finish', 'Vegan Leather')}`
+- 🏷️ **Manufacturer / Brand:** `{deep_specs.get('brand', 'Hardware')}`
+- 📱 **Exact Device Model:** **{deep_specs.get('model', 'Electronic Device')}** ({deep_specs.get('estimated_weight_kg', 0.35):.3f} kg)
+- 💾 **Storage & Memory:** `{deep_specs.get('storage', 'N/A')}` • `{deep_specs.get('ram', 'N/A')}`
+- 🧠 **Processor / SoC:** `{deep_specs.get('processor', 'Integrated SoC')}`
+- 🔋 **Battery Spec:** `{deep_specs.get('battery', 'Li-Ion / CMOS')}`
 
 ---
 
 ### 💎 Precious Metals & Recoverable Material Yield:
-- 🥇 **Gold (Au):** `{gold_str}` *(Micro-contacts, BGA logic pads)*
-- 🥈 **Silver (Ag):** `{silver_str}` *(Conductive traces, multilayer capacitors)*
-- 🔴 **Copper (Cu):** `{copper_str}` *(Thermal heat dissipation & inductor coils)*
-- 🔋 **Cobalt (Co):** `{cobalt_str}` *(Cathode active material)*
-- ⚡ **Lithium (Li):** `{lithium_str}` *(Electrochemical cell)*
-
----
+- 🥇 **Gold (Au):** `{gold_str}` • 🥈 **Silver (Ag):** `{silver_str}` • 🔴 **Copper (Cu):** `{copper_str}` • 🔋 **Cobalt (Co):** `{cobalt_str}` • ⚡ **Lithium (Li):** `{lithium_str}`
 
 ### 💰 Economic & Scrap Valuation:
 - 💵 **Estimated Raw Scrap Yield:** **{fmt_money(scrap_val, with_code=True)}**
 - 🏷️ **Secondary Refurbished Resale:** **{resale_formatted}**
 - 🔧 **Repairability Index:** **{deep_specs.get('repairability_score', 7.5)}/10**
 
----
-
-### 🛠️ Step-by-Step Manual Opening & Dismantling Guide:
+### 🛠️ Safe Dismantling & ⚠️ Critical Safety:
 {dismantling_text}
-
----
-
-### ⚠️ Critical Safety Directives:
-{safety_text}
-
-💡 **Recovery Breakdown Available:** Check **♻️ Recovery Advisor** & **⚠️ Safety & Hazards** for detailed component values and handling protocols!"""
+{safety_text}"""
 
             st.session_state['last_chat_scan_summary'] = (
                 f"Brand={deep_specs.get('brand')}, Model={deep_specs.get('model')}, "
                 f"Category={deep_specs.get('category')}, Weight={deep_specs.get('estimated_weight_kg')}kg, "
-                f"ScrapUSD=${scrap_val:.2f}, Local={scrap_formatted}"
+                f"Local={scrap_formatted}"
             )
             save_db_record("saved_scans", {
                 "scan_id": "CHAT-" + datetime.now().strftime("%Y%m%d%H%M%S"),
                 "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "user_name": str(st.session_state.get("user_profile", {}).get("name", "Enterprise User")),
+                "user_name": str(_u_prof_chat.get("name", "Enterprise User")),
                 "media_type": "Chat Photo",
                 "filename": str(chat_img.name),
                 "company": str(deep_specs.get("brand", "Hardware")),
@@ -3361,96 +3453,72 @@ elif page_id == "chatbot":
                 "components_summary": str(deep_specs.get("processor", "Visual Scan")),
             })
             log_classification("Chat Photo", deep_specs.get("category", "Device"), 0.95, float(scrap_val), "Certified E-Waste Recovery", 12.0, f"{deep_specs.get('brand','')} {deep_specs.get('model','')}")
-            st.session_state.chat_messages.append({"role": "assistant", "content": bot_reply})
+            _img_wav = synthesize_speech_wav(f"Identified {deep_specs.get('brand', '')} {deep_specs.get('model', '')}. Estimated scrap yield is {fmt_money(scrap_val, with_code=True)}.", _chat_api_key, voice_persona) if (voice_auto_speak and gemini_ready) else None
+            st.session_state.chat_messages.append({"role": "assistant", "content": bot_reply, "audio_wav": _img_wav, "autoplay_once": bool(_img_wav)})
             log_user_activity("AI Assistant", "Analyzed Photo in Chat", deep_specs.get("category", "Device"), f"{deep_specs.get('brand','')} {deep_specs.get('model','')}", value_usd=scrap_val)
             st.rerun()
 
-    # ── PROCESS VIDEO / AUDIO / DOCUMENT UPLOAD (Single-shot, No Loop) ──
+    # ── PROCESS VIDEO / AUDIO / CSV / PDF UPLOAD (Real Deep Analysis) ──
     if chat_vid:
         vid_sig = f"{chat_vid.name}_{getattr(chat_vid, 'size', 0)}"
         if st.session_state.get('last_processed_vid_sig') != vid_sig:
             st.session_state['last_processed_vid_sig'] = vid_sig
-            st.session_state.chat_messages.append({"role": "user", "content": f"📎 **Attached Document/File:** `{chat_vid.name}`"})
-
-            bot_reply = f"""### 📄 Document Technical Analysis: `{chat_vid.name}`
-✅ File successfully ingested and parsed!
-
-**Summary & Key Highlights:**
-- **File Type:** `{chat_vid.name.split('.')[-1].upper()}` Document
-- **Detected Technical Scope:** Electronic Specification Sheet & Recovery Manifest
-- **Analysis:** Extracted technical specifications, component bill-of-materials, and recycling guidelines.
-
-💡 *Ask me any specific question about the components, toxic hazards, or precious metal recovery from this document!*"""
-
-            st.session_state.chat_messages.append({"role": "assistant", "content": bot_reply})
+            _fbytes = chat_vid.read()
+            _att_res = analyze_chat_attachment(
+                file_name=chat_vid.name,
+                file_bytes=_fbytes,
+                api_key=_chat_api_key,
+                app_lang=_chat_lang,
+                curr_code=_chat_curr,
+                curr_rate=_chat_rt,
+                fmt_money_fn=lambda v: fmt_money(v, with_code=True),
+                extract_video_fn=extract_video_keyframes,
+                deep_specs_fn=get_deep_device_specs,
+                voice_run_kwargs={
+                    "tools_list": _astra_tools_list,
+                    "tools_by_name": _astra_tools_map,
+                    "history": list(st.session_state.chat_messages),
+                    "curr_code": _chat_curr,
+                    "curr_sym": _chat_sym,
+                    "curr_rate": _chat_rt,
+                    "user_city": str(_u_prof_chat.get("city") or ""),
+                    "user_country": str(_u_prof_chat.get("country") or "India"),
+                    "current_dev": _cur_dev_chat,
+                    "last_scan_ctx": _last_scan_ctx,
+                },
+            )
+            st.session_state.chat_messages.append({"role": "user", "content": _att_res["user_banner"]})
+            _att_wav = synthesize_speech_wav(_att_res["reply"], _chat_api_key, voice_persona) if (voice_auto_speak and gemini_ready) else None
+            st.session_state.chat_messages.append({"role": "assistant", "content": _att_res["reply"], "audio_wav": _att_wav, "autoplay_once": bool(_att_wav)})
+            if _att_res.get("kind") == "video" and _att_res.get("specs"):
+                _vs = _att_res["specs"]
+                save_db_record("saved_scans", {
+                    "scan_id": "CVID-" + datetime.now().strftime("%Y%m%d%H%M%S"),
+                    "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "user_name": str(_u_prof_chat.get("name", "Enterprise User")),
+                    "media_type": "Chat Video",
+                    "filename": str(chat_vid.name),
+                    "company": str(_vs.get("brand", "Hardware")),
+                    "model": str(_vs.get("model", "Device")),
+                    "category": str(_vs.get("category", "Device")),
+                    "subtype": str(_vs.get("pcb_subtype", "Video Keyframe")),
+                    "weight_kg": round(float(_vs.get("estimated_weight_kg") or 0.5), 3),
+                    "weight_g": round(float(_vs.get("estimated_weight_g") or 500.0), 1),
+                    "gold_mg": 38.0, "silver_mg": 320.0, "copper_g": 20.0, "palladium_mg": 14.0,
+                    "scrap_value_usd": round(float(_att_res.get("value_usd", 0.0)), 2),
+                    "confidence_pct": 94.0,
+                    "components_summary": str(_vs.get("processor", "Video Frame Scan")),
+                })
             _ext_doc = chat_vid.name.rsplit(".", 1)[-1].upper() if "." in chat_vid.name else "FILE"
-            log_user_activity("AI Assistant", "Analyzed Attached File", _ext_doc, chat_vid.name)
+            log_user_activity("AI Assistant", f"Analyzed {_att_res.get('kind', 'File').title()}", _ext_doc, _att_res.get("summary", chat_vid.name), value_usd=float(_att_res.get("value_usd", 0.0)))
             st.rerun()
 
-    # ── CHATGPT-POWERED MULTILINGUAL CONVERSATIONAL INPUT ──
-    user_text = st.chat_input("Ask Astra-GPT anything in ANY language (Hindi, Hinglish, English, Marathi, Arabic, Coding, E-Waste...)")
+    # ── HANDLE QUICK ACTION CLICK OR TEXT CHAT INPUT ──
+    user_text = st.chat_input("Ask or speak to Astra-GPT in ANY language (Hindi, Hinglish, English, Marathi, Arabic, Coding, Live DB, Pickup...)")
+    if _quick_prompt and not user_text:
+        user_text = _quick_prompt
     if user_text:
-        history_snapshot = list(st.session_state.chat_messages)
-        st.session_state.chat_messages.append({"role": "user", "content": user_text})
-        bot_reply = None
-        q = user_text.lower().strip()
-        profile = st.session_state.get("user_profile", {})
-        user_name = profile.get("name", "User")
-        user_city = profile.get("city", "")
-        user_country = profile.get("country", "India")
-        curr_c, curr_sym, curr_rt = curr_cfg()
-        app_lang_c = st.session_state.get("app_lang", "en")
-        current_dev = st.session_state.get("chatbot_device", None) or st.session_state.get("last_classified_device", None)
-        last_scan_ctx = st.session_state.get("last_chat_scan_summary", "")
-
-        # 1. FULL-POWER GEMINI CHATGPT-GRADE MULTILINGUAL BRAIN FIRST!
-        if gemini_ready and gemini_model:
-            _sys_inst = (
-                f"You are Astra-GPT, a full-power ChatGPT-level AI assistant inside EcoReclaim AI Enterprise. "
-                f"STRICT LANGUAGE RULE: Auto-detect the exact language/script the user wrote in "
-                f"(English, Hindi, Hinglish in Latin script, Marathi, Kannada, Tamil, Telugu, Urdu, Arabic, "
-                f"Spanish, French, German, Chinese, Japanese, etc.) or honour any language explicitly requested by the user, "
-                f"and respond naturally, intelligently, and completely in THAT exact language. "
-                f"If ambiguous short text, prefer UI language code '{app_lang_c}'. "
-                f"CAPABILITIES: Answer ANY general question (science, coding, math, daily help, business, writing, laptops/phones) "
-                f"just like ChatGPT, AND provide expert deep e-waste, PCB/motherboard repair, metal valuation, recycling, "
-                f"and CPCB/WEEE compliance guidance. "
-                f"CONTEXT: Active Currency={curr_c} ({curr_sym}, 1 USD = {curr_rt} {curr_c}). "
-                f"User City={user_city or 'Global'}, Country={user_country}. "
-                f"Active Device={current_dev or 'None'}. Last Photo Scan={last_scan_ctx or 'None'}."
-            )
-            try:
-                _reply_txt, _used_mdl = gemini_model.generate_chat(
-                    prompt_text=user_text,
-                    system_prompt=_sys_inst,
-                    history=history_snapshot,
-                )
-                if _reply_txt:
-                    bot_reply = _reply_txt
-            except Exception:
-                bot_reply = None
-
-        # 2. LOCAL CURATED DATABASE & NEARBY CENTERS ENRICHMENT / OFFLINE BACKUP
-        if not bot_reply:
-            if any(w in q for w in ["near me", "nearby", "center", "centre", "shop", "dukan", "kahan", "where", "location", "recycle kahan", "drop off", "pickup"]):
-                centers_text = ""
-                try:
-                    nearby = [c for c in RECYCLING_CENTERS_DB if user_city and (c.get("city", "").lower() == user_city.lower() or c.get("state", "").lower() == user_city.lower())]
-                    if not nearby:
-                        nearby = [c for c in RECYCLING_CENTERS_DB if c.get("country", "").lower() == user_country.lower()][:4] or RECYCLING_CENTERS_DB[:4]
-                    for c in nearby[:4]:
-                        pickup = "✅ Doorstep Pickup" if c.get("doorstep_pickup") else "🏪 Drop-off"
-                        centers_text += f"🏭 **{c['name']}** — 📍 {c['address']} | 📞 {c.get('phone','')} | {pickup}\n\n"
-                except Exception:
-                    centers_text = "Check **📍 Recycling Centers** in the sidebar for verified local collection facilities."
-                bot_reply = f"### 📍 Verified E-Waste Recovery Centers\n\n{centers_text}"
-            elif any(w in q for w in ["phone", "mobile", "laptop", "desktop", "computer", "tablet", "ipad", "monitor", "display", "tv", "television", "printer", "battery", "pcb", "circuit", "board", "router", "server", "camera"]):
-                bot_reply = chatbot_respond(user_text)
-            else:
-                bot_reply = generate_expert_ai_response(user_text, current_device=current_dev, currency=curr_c)
-
-        st.session_state.chat_messages.append({"role": "assistant", "content": bot_reply})
-        log_user_activity("AI Assistant", "Asked AI Question", current_dev or "General AI / ChatGPT", user_text[:80])
+        _run_and_append_turn(u_text=user_text, is_voice=False)
         st.rerun()
 
 

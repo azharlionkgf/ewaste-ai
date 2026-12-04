@@ -62,6 +62,7 @@ _SKIP_OPTION_FORMAT_KEYS = {
     "vault_tbl_picker",
     "auto_ds_db_tbl",
     "preset_sql",
+    "astra_voice_persona",
     "rc_city_picker",
     "plog_cat",
     "plog_stat",
@@ -468,7 +469,7 @@ def patch_streamlit_for_i18n(st_mod: Any, get_lang_fn: Callable[[], str]) -> Non
         "info", "success", "warning", "error", "spinner",
         "button", "download_button", "checkbox", "toggle",
         "text_input", "text_area", "number_input", "slider",
-        "file_uploader", "chat_input", "expander", "metric",
+        "file_uploader", "audio_input", "chat_input", "expander", "metric",
         "tabs", "selectbox", "multiselect", "radio",
         "dataframe", "plotly_chart",
     )
@@ -624,7 +625,7 @@ def patch_streamlit_for_i18n(st_mod: Any, get_lang_fn: Callable[[], str]) -> Non
         for nm in ("markdown", "title", "header", "subheader", "caption", "info", "success", "warning", "error"):
             if nm in orig_map:
                 setattr(target, nm, _wrap_markup(orig_map[nm], is_method=is_method))
-        for nm in ("spinner", "button", "download_button", "checkbox", "toggle", "text_input", "text_area", "number_input", "slider", "file_uploader", "chat_input", "expander", "metric"):
+        for nm in ("spinner", "button", "download_button", "checkbox", "toggle", "text_input", "text_area", "number_input", "slider", "file_uploader", "audio_input", "chat_input", "expander", "metric"):
             if nm in orig_map:
                 setattr(target, nm, _wrap_first_str(orig_map[nm], is_method=is_method))
         if "tabs" in orig_map:
