@@ -22,7 +22,7 @@ ARTIFACTS_DIR = r"C:\Users\HP\.gemini\antigravity\brain\c87b6351-1135-4d61-a4e6-
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 IMAGES = {
-    "hero": os.path.join(ARTIFACTS_DIR, "hero_ewaste_1796411168618.jpg"),
+    "intro_pillars": os.path.join(ASSETS_DIR, "intro_pillars.png"),
     "thankyou": os.path.join(ARTIFACTS_DIR, "thankyou_emblem_1796411102350.jpg"),
     "problem": os.path.join(ASSETS_DIR, "problem_chart.png"),
     "arch": os.path.join(ASSETS_DIR, "arch_diagram.png"),
@@ -247,7 +247,7 @@ def build_deck(out_paths):
         font_size=11.2, bold=True, color=C_NAVY, valign=MSO_ANCHOR.MIDDLE
     )
 
-    _add_picture_fit(s1, IMAGES["hero"], 8.15, 0.94, 4.73, 5.18, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.10)
+    _add_picture_fit(s1, IMAGES["intro_pillars"], 8.15, 0.94, 4.73, 5.18, frame_bg=C_WHITE, frame_border=C_BORDER, pad=0.08)
     _rect(s1, 8.15, 6.22, 4.73, 0.58, fill_rgb=C_NAVY, rounded=True)
     _textbox(
         s1, 8.22, 6.24, 4.59, 0.54,
